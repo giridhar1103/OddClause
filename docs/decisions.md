@@ -1,0 +1,30 @@
+# Decisions
+
+Short notes on choices that were not obvious, with the measurement behind each.
+
+**Clauses, not fixed sizes.** Splitting at the contract's own numbering found more of the marked text
+than any change to search. See the accuracy page for every combination.
+
+**The reranker is blended, not trusted.** Ordering by the cross-encoder alone lowered recall on
+contracts. Averaging its order with the first-stage order was level or slightly better, so that is
+what runs.
+
+**The reranker's scoring head is applied by hand.** The published ONNX file for the Ettin reranker
+stops at the encoder. Using its raw output as a score looks plausible and ranks badly. The dense,
+norm and output layers are loaded from the same repository and applied in NumPy.
+
+**An adapter instead of a full fine-tune.** Training one 384 x 384 matrix on question vectors takes
+minutes on a CPU, leaves stored vectors alone, and can be removed by deleting a file. It was tested
+on unseen contracts, unseen question types and a second dataset before being used.
+
+**"Not in this contract" needs a second search.** It is the most damaging answer to get wrong. The
+first version missed a confidentiality clause because the right passage ranked sixth.
+
+**Quotes are matched exactly.** Only white space, hyphenation, case and quote style may differ.
+Fuzzy matching would accept a changed number.
+
+**No vision models or graph index.** Document vision models need a GPU to be usable, and contracts
+in the test set had a clean text layer and their own structure.
+
+**PostgreSQL for everything.** One contract has a few hundred passages at most, so pgvector scans
+them exactly. There is no index to tune and deleting a contract removes every trace in one statement.
