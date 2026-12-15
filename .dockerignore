@@ -1,0 +1,9 @@
+**/node_modules
+**/__pycache__
+venv
+venv-train
+data
+.git
+web/dist
+providers.json
+.env
