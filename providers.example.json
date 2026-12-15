@@ -1,0 +1,18 @@
+{
+  "roles": { "answer": "main", "terms": "main" },
+  "providers": {
+    "main": {
+      "type": "openai",
+      "label": "gpt-oss-120b on Groq",
+      "base_url": "https://api.groq.com/openai/v1",
+      "model": "openai/gpt-oss-120b",
+      "api_key_env": "LLM_API_KEY"
+    },
+    "local": {
+      "type": "openai",
+      "label": "Local model on Ollama",
+      "base_url": "http://host.docker.internal:11434/v1",
+      "model": "qwen3:8b"
+    }
+  }
+}
