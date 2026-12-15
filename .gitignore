@@ -1,0 +1,11 @@
+venv/
+data/
+web/node_modules/
+web/dist/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.env
+venv-train/
+providers.json
