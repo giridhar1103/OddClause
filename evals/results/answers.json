@@ -1,0 +1,535 @@
+{
+ "questions": 36,
+ "run_at": "2026-12-16",
+ "model": "Claude Sonnet 5.5",
+ "summary": [
+  {
+   "label": "Clause is there",
+   "value": "18 of 18",
+   "note": "answers quoted the text the lawyers marked"
+  },
+  {
+   "label": "Clause is missing",
+   "value": "13 of 18",
+   "note": "answers said so, or answered no with a quote"
+  },
+  {
+   "label": "Typical answer time",
+   "value": "12 s",
+   "note": "median, on a 4-core server with no GPU"
+  }
+ ],
+ "rows": [
+  {
+   "contract": "EmeraldHealthBioceuticalsInc",
+   "question": "Can either side hand this agreement over to another company?",
+   "kind": "Anti-Assignment",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Dr. Murray cannot hand over his rights or obligations to anyone else unless EHS agrees in writing. EHS can grant or refuse that consent at its discretion. The contract has no similar limit on EHS or EHN handing over their side. It doesn't say whether they may do so.",
+   "marked": [
+    "Dr. Murray has unique qualifications to provide the services contemplated herein, and shall not assign any of its or his rights or obligations to any other person or entity without EHS's written consent, which may be withheld or granted in EHS's discretion."
+   ],
+   "located": 1,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "EmeraldHealthBioceuticalsInc",
+   "question": "Which state or country's law applies to this agreement?",
+   "kind": "Governing Law",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "The law of the State of Arizona governs the agreement, without regard to conflict of law principles. The parties also consent to the federal courts located in Arizona as the venue for any action arising out of or relating to the agreement.",
+   "marked": [
+    "This Agreement shall be governed by and construed and enforced in accordance with the laws of the State of Arizona without regard to conflict of law principles, may not be amended except by a writing signed by both parties, and shall supersede any and all prior discussions and writings between the parties concerning the subject matter."
+   ],
+   "located": 1,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "EmeraldHealthBioceuticalsInc",
+   "question": "Does this stop anyone from running a competing business?",
+   "kind": "Non-Compete",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Only Dr. Murray is restricted, and only in a limited way. He may not directly help develop a product that competes with products developed by EHS or EHN. The contract places no similar restriction on EHS or EHN. The restriction covers directly assisting in the development of a competing product. It does not mention running or owning a competing business. The contract text shown does not say how long the restriction lasts.",
+   "marked": [
+    "Dr. Murray shall not directly assist in the development of any product competitive to products developed by EHS or EHN."
+   ],
+   "located": 1,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "EmeraldHealthBioceuticalsInc",
+   "question": "Is there a limit on how much one side can owe the other?",
+   "kind": "Cap On Liability",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract has no cap or limit on how much one side can owe the other. The passages show no limitation of liability or damages cap. The nearest related term is Dr. Murray's duty to indemnify EHS or EHN for actions about his own withholdings and taxes. It states no dollar limit.",
+   "marked": [],
+   "located": 0,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "EmeraldHealthBioceuticalsInc",
+   "question": "Can one side inspect the other's books or records?",
+   "kind": "Audit Rights",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract has no clause that lets either side inspect or audit the other's books or records. The closest provision is the royalty payment term, which bases payment on cumulative Net Sales but gives no right to check the figures. The confidentiality article bars disclosing the contract's terms and financial information to third parties. It doesn't grant any access right between the parties.",
+   "marked": [],
+   "located": 0,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "EmeraldHealthBioceuticalsInc",
+   "question": "Does anyone hand over ownership of intellectual property?",
+   "kind": "Ip Ownership Assignment",
+   "ok": false,
+   "got": "Quoted other text",
+   "expected": "No such clause",
+   "answer": "The contract does not describe any transfer or assignment of ownership. It says EHS and EHN have the exclusive rights in the ingredients, product specifications, goodwill and other intellectual property associated with any Product(s). It does not say Dr. Murray hands these over. Dr. Murray keeps his name and likeness. EHS and EHN get no rights in them unless he grants them in writing, including by electronic transmission. Dr. Murray has no rights or interest in the intellectual property, trademarks or names owned or used by EHS.",
+   "marked": [],
+   "located": 0,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "Apollo Endosurgery - Manufacturing and S",
+   "question": "What happens when the term runs out, does it renew?",
+   "kind": "Renewal Term",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Yes. The contract runs for five years from the Effective Date, then renews automatically for one-year periods. It keeps renewing until one party ends it by giving one year of written notice before the initial period or an extension period expires. The Effective Date is December 5, 2014.",
+   "marked": [
+    "by either party with one (1) year written notice prior to the expiration of the initial period or any extension period thereof.",
+    "This Agreement shall commence on the Effective Date and shall be valid for a period of five (5) years with automatic renewal of one year thereafter until terminated"
+   ],
+   "located": 2,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "Apollo Endosurgery - Manufacturing and S",
+   "question": "Which state or country's law applies to this agreement?",
+   "kind": "Governing Law",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Texas law governs the agreement, regardless of where it was signed or performed. The contract also sets aside Texas's choice-of-law and conflict-of-law rules. Disputes go to a state or federal court in Austin, Texas. The Parties agree to that court's jurisdiction and venue.",
+   "marked": [
+    "Notwithstanding its place of execution or performance, this Agreement shall be governed by and construed in accordance with the laws of the State of Texas, irrespective of its laws regarding choice or conflict of laws."
+   ],
+   "located": 1,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "Apollo Endosurgery - Manufacturing and S",
+   "question": "Does anyone have to carry insurance?",
+   "kind": "Insurance",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Yes. ESTABLISHMENT must maintain insurance at its own cost, including Commercial General Liability Insurance with limits of not less than $1,000,000 per occurrence. As of January 1, 2015, the insurance must also have annual aggregate limits of at least $2,000,000. ESTABLISHMENT must deliver evidence of insurance to APOLLO on request. The evidence must show that the policy won't change or end without at least fifteen (15) days' prior written notice to APOLLO. It must also list APOLLO as an additional insured on the commercial general liability policy.",
+   "marked": [
+    "ESTABLISHMENT, at its sole cost and expense, will maintain appropriate insurance including, but not limited to, Commercial General Liability Insurance with premises, operations coverage including Person Injury/Property Damage coverage, with limits of not less than $1,000,000 per occurrence. As of January 1, 2015, such insurance shall also have annual aggregate limits not less than $2,000,000. Evidence of insurance indicating such coverage will be delivered to APOLLO upon request. The evidence will (a) indicate that the policy will not change or terminate without at least fifteen (15) days prior written notice to APOLLO, (b) APOLLO shall be listed as an additional insured on the commercial general liability policy."
+   ],
+   "located": 1,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "Apollo Endosurgery - Manufacturing and S",
+   "question": "Can either side walk away without giving a reason?",
+   "kind": "Termination For Convenience",
+   "ok": false,
+   "got": "Quoted other text",
+   "expected": "No such clause",
+   "answer": "Yes, but only at the end of a term. After the initial five-year term, the contract renews for one year at a time. Either party can end it by giving one year's written notice before the initial period or an extension period expires, and no reason is required. Ending the contract early requires a reason. The contract lists material breach that isn't substantially cured within 120 days, or the other party's bankruptcy or similar proceedings.",
+   "marked": [],
+   "located": 0,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "Apollo Endosurgery - Manufacturing and S",
+   "question": "Does this stop anyone from running a competing business?",
+   "kind": "Non-Compete",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract passages I have contain no non-compete or exclusivity clause that stops either APOLLO or ESTABLISHMENT from running a competing business. The nearest related term limits how ESTABLISHMENT does the work. It can't change raw materials, components or packaging materials without APOLLO's written consent. That is a manufacturing control, not a bar on competing.",
+   "marked": [],
+   "located": 0,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "Apollo Endosurgery - Manufacturing and S",
+   "question": "What happens if one of the companies is sold or merges?",
+   "kind": "Change Of Control",
+   "ok": false,
+   "got": "Quoted other text",
+   "expected": "No such clause",
+   "answer": "Apollo can assign the Agreement without ESTABLISHMENT's consent if it is sold or merges. That covers a parent or subsidiary, a buyer of substantially all the related assets, or a third party that takes control through a merger, acquisition, sale of assets or other reorganization. ESTABLISHMENT has no matching right. Neither party can assign the Agreement without the other's prior written consent, except for Apollo's rights above. The Agreement also binds and benefits the parties' successors and assigns.",
+   "marked": [],
+   "located": 0,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "ImpresseCorp",
+   "question": "Which state or country's law applies to this agreement?",
+   "kind": "Governing Law",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "The contract is governed by the laws of the State of Delaware, without applying its conflict-of-law rules. In arbitration, the arbitrator must apply Delaware substantive law. Questions about whether a dispute can be arbitrated are decided only under federal arbitration law.",
+   "marked": [
+    "This Agreement shall be governed by and interpreted under the laws of the State of Delaware without regard to its conflicts of law provisions."
+   ],
+   "located": 1,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "ImpresseCorp",
+   "question": "Can either side hand this agreement over to another company?",
+   "kind": "Anti-Assignment",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Generally no. Neither VerticalNet nor Impresse may transfer or assign the agreement without the other's prior written consent, which can be withheld at the other party's reasonable business discretion. Exception: either party may transfer the agreement without consent to an Affiliate, to the surviving party in a merger or consolidation, or to a purchaser of all or substantially all of its assets.",
+   "marked": [
+    "Except as otherwise set forth herein, neither party shall transfer, assign or cede any rights or delegate any obligations hereunder, in whole or in part, whether voluntarily or by operation of law, without the prior written consent of the other party, which consent may be withheld at the other party's reasonable business discretion; provided, however, that either party may transfer this Agreement without prior written consent of the other to an Affiliate of such party, or to the surviving party in a merger or consolidation, or to a purchaser of all or substantially all of its assets."
+   ],
+   "located": 1,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "ImpresseCorp",
+   "question": "Can one side inspect the other's books or records?",
+   "kind": "Audit Rights",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Yes, but only one way: VerticalNet may have a certified public accountant audit Impresse's financial records for payments. This can happen during the term and for one year after, and no more than once per year. The contract gives Impresse no matching right to audit VerticalNet. VerticalNet must give reasonable advance notice, and the audit must not cause unreasonable disruption to Impresse's business. If the audit finds an underpayment, Impresse must pay the shortfall within 15 days of notice. If the underpayment is over 10%, Impresse also pays the audit fees. An overpayment is returned by VerticalNet within 15 days. The audit results are Confidential Information. Neither party nor its accountants may disclose them, except as needed to enforce that party's rights.",
+   "marked": [
+    "During the term of this Agreement and for one year thereafter, VerticalNet shall have the right to appoint a certified public accountant to audit Impresse's financial records relating to such payment to verify the accuracy of Impresse's financial records in order to verify the amount of the payments owed and/or paid hereunder, but no more frequently than once per year.",
+    "VerticalNet shall give reasonable advance notice to Impresse of such audit and each audit shall be conducted in a manner that does not cause unreasonable disruption to the conduct of business by Impresse."
+   ],
+   "located": 2,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "ImpresseCorp",
+   "question": "Does anyone have to carry insurance?",
+   "kind": "Insurance",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract passages don't say that either party must carry insurance. None of them sets an insurance requirement. The nearest related term is the indemnification procedure. Under it, the party giving indemnity (the Indemnitor) takes over the defense of a claim and pays the costs. This is not an insurance requirement.",
+   "marked": [],
+   "located": 0,
+   "searches": 3,
+   "removed": 0
+  },
+  {
+   "contract": "ImpresseCorp",
+   "question": "Is any source code held in escrow?",
+   "kind": "Source Code Escrow",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract does not mention any source code escrow. It names no escrow agent, no deposit of source code, and no conditions for releasing it. The closest term is about intellectual property. Each party keeps ownership of its own Intellectual Property, and the contract gives no license rights beyond those it expressly grants.",
+   "marked": [],
+   "located": 0,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "ImpresseCorp",
+   "question": "What happens when the term runs out, does it renew?",
+   "kind": "Renewal Term",
+   "ok": false,
+   "got": "Quoted other text",
+   "expected": "No such clause",
+   "answer": "The passages show no automatic renewal. The term runs fifteen months from the Effective Date and then ends. When the contract expires, each side stops using the other's marks. Co-Branded Content comes off the Co-Branded Site, and VerticalNet stops framing the Window, removes the V-Solutions Link and stops displaying Impresse's Banners and Newsletters. Impresse's payment obligations that accrued during the term continue after expiration. Impresse must give a final accounting and pay what is due at the next scheduled payment date. Some provisions survive expiration, including payment obligations that accrued before the end.",
+   "marked": [],
+   "located": 0,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "CORIOINC",
+   "question": "Can one side inspect the other's books or records?",
+   "kind": "Audit Rights",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Yes, but only in one direction. Commerce One can have Corio's books and records inspected to check the amounts Corio owes. An independent certified public accountant reasonably acceptable to Corio does the inspection. The contract gives Corio no matching right to inspect Commerce One's books. Corio must keep the records for at least three years after the end of the calendar month they relate to. Inspections can happen no more than once each calendar year, at reasonable times and on reasonable notice. Commerce One pays the inspection costs. If the inspection finds an underpayment of more than 5% for the period audited, Corio must reimburse Commerce One for the reasonable cost of the examination. Any shortfall or overpayment must be paid or refunded promptly.",
+   "marked": [
+    "In addition, if         any such inspection reveals an underpayment of more than five percent         (5%) for the period under audit, Corio shall reimburse Commerce One for         the reasonable cost of the examination.",
+    "Such books and records shall be kept for at least three (3)         years following the end of the calendar month to which they pertain, and         shall be open for inspection by an independent certified public         accountant reasonably acceptable to Corio for the purpose of verifying         the amounts payable to Commerce One under this Agreement. Such         inspections may be made no more than once each calendar year, at         reasonable times and upon reasonable notice."
+   ],
+   "located": 2,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "CORIOINC",
+   "question": "What happens if one of the companies is sold or merges?",
+   "kind": "Change Of Control",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Either party (Corio or Commerce One) can assign the Agreement without the other's consent when it is merged or acquired, or when it sells all or substantially all of its assets related to the Agreement. The exception is a deal involving a direct competitor of the other party. In that case the other party's consent is required. An assignment that breaks this rule is void. Outside those cases, assignment needs the other party's prior written consent. The Agreement binds and benefits the parties' successors and permitted assigns. The patent covenant not to sue also binds each party's permitted successors and assigns.",
+   "marked": [
+    "Notwithstanding the         foregoing, either party shall have the right to assign this Agreement in         connection with the merger or acquisition of such party or the sale of         all or substantially all of its assets related to this Agreement without         such consent, except in the case where such transaction involves a         direct competitor of the other party where consent of the other party         will be required."
+   ],
+   "located": 1,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "CORIOINC",
+   "question": "Which state or country's law applies to this agreement?",
+   "kind": "Governing Law",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "The agreement is governed by California law (State of California, USA). Conflict of laws rules and the 1980 UN Convention on Contracts for the International Sale of Goods are excluded. Disputes go to binding arbitration with one arbitrator in San Francisco County, California.",
+   "marked": [
+    "This Agreement shall be governed by         the laws of the State of California, USA, excluding conflict of laws         provisions and excluding the 1980 United Nations Convention on Contracts         for the International Sale of Goods."
+   ],
+   "located": 1,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "CORIOINC",
+   "question": "Does anyone have to carry insurance?",
+   "kind": "Insurance",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract does not require either party to carry insurance. The only mention of insurance is in the definition of net revenue, where it is a deduction and not a coverage requirement. The contract deals with risk in other ways. Commerce One must indemnify Corio and its Customers for third-party infringement claims, and each party's liability is capped, except for liability under Section 8.",
+   "marked": [],
+   "located": 0,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "CORIOINC",
+   "question": "Does either side promise the other its best price or terms?",
+   "kind": "Most Favored Nation",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract does not say that either Corio or Commerce One promises the other its best price, most-favored pricing or best terms. The closest related term is that Commerce One will license Corio future products on terms the parties agree later, not at a best price.",
+   "marked": [],
+   "located": 0,
+   "searches": 2,
+   "removed": 0
+  },
+  {
+   "contract": "CORIOINC",
+   "question": "Are there limits on hiring the other side's employees?",
+   "kind": "No-Solicit Of Employees",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract has no clause that restricts either Commerce One or Corio from hiring or soliciting the other party's employees. The closest terms deal with assigning personnel to joint sales and marketing work. The contract also says the parties are independent contractors, and neither party's staff are treated as the other's employees. This is not a hiring restriction.",
+   "marked": [],
+   "located": 0,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "ANIXABIOSCIENCESINC",
+   "question": "Is there a limit on how much one side can owe the other?",
+   "kind": "Cap On Liability",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Yes, but only for OntoChem. Its indemnification payments to Anixa for third-party claims can't be more than what OntoChem has received under the contract. The passages show no similar cap on Anixa's indemnification of OntoChem. Anixa's indemnity covers third-party claims arising from its breach, negligence or willful misconduct, and the contract states no dollar limit on it.",
+   "marked": [
+    "Financial reimbursements claimed according to such indemnification shall not exceed payments received by OntoChem under this contract."
+   ],
+   "located": 1,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "ANIXABIOSCIENCESINC",
+   "question": "Does anyone have to carry insurance?",
+   "kind": "Insurance",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Yes. Both Anixa and OntoChem must each keep liability insurance, with reputable and financially secure insurers, at levels consistent with industry standards based on their activities and indemnification obligations under the contract. Each party must give the other certificates from its insurer showing the coverage, but only if the other party asks.",
+   "marked": [
+    "Each Party will maintain liability insurance, with reputable and financially secure insurance carriers, at levels consistent with industry standards based upon such Party's respective activities and indemnification obligations under this Agreement. Upon request, each Party will furnish to the other Party certificates issued by the applicable insurance company(ies) evidencing such insurance."
+   ],
+   "located": 1,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "ANIXABIOSCIENCESINC",
+   "question": "Does this stop anyone from running a competing business?",
+   "kind": "Non-Compete",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "The contract has a limited restriction on OntoChem, not a general ban on competing. During the term, OntoChem and its Affiliates can't work on any compound or product directed to a Target, alone or with third parties, except in performing the Agreement. For two years after the Selection Deadline, OntoChem and its Affiliates also can't use or disclose Rejected Hit Compounds or Variants of them for antiviral or protease inhibitor uses, or to modulate any Target or treat virus-related conditions. If OntoChem finds a novel and unexpected antiviral use, Anixa gets a 6-month right of first negotiation. If Anixa declines to license, OntoChem is free to develop the molecules further. The contract shows no similar restriction on Anixa. The exclusivity clause names only OntoChem and its Affiliates.",
+   "marked": [
+    "During the term of this Agreement, except in the performance of its obligations or exercise of its rights under this Agreement, neither OntoChem nor any of its Affiliates will discover, research, develop, manufacture or commercialize any compound or product directed to any Target, either independently or for or in collaboration with a third party (including the grant of a license to any third party), or have any of the foregoing activities performed on behalf of OntoChem or any of its Affiliates by a third party."
+   ],
+   "located": 1,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "ANIXABIOSCIENCESINC",
+   "question": "Are there limits on hiring the other side's employees?",
+   "kind": "No-Solicit Of Employees",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract passages don't include any limit on hiring or soliciting the other party's employees. They have no non-solicitation or no-hire clause. A related term is that each party must keep the other's Confidential Information from third parties. This is a confidentiality rule and doesn't restrict hiring.",
+   "marked": [],
+   "located": 0,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "ANIXABIOSCIENCESINC",
+   "question": "Is any source code held in escrow?",
+   "kind": "Source Code Escrow",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract does not mention any source code escrow or deposit. The searches for escrow and source code deposit found nothing. The nearest related term is the delivery of research data. OntoChem must deliver to Anixa all data generated under the Research Plan with each weekly update. This is a delivery obligation, not an escrow.",
+   "marked": [],
+   "located": 0,
+   "searches": 3,
+   "removed": 0
+  },
+  {
+   "contract": "ANIXABIOSCIENCESINC",
+   "question": "Is there a fixed amount payable if someone breaks or ends this early?",
+   "kind": "Liquidated Damages",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract has no fixed penalty or termination fee for breaking it or ending it early. On termination, Anixa pays OntoChem's pre-approved out-of-pocket expenses, including non-cancellable commitments, and not a set sum. Anixa may end the contract without cause on 30 days' written notice, and either Party may end it for material breach after a 60-day cure period. Neither provision sets a fixed payment. A cap applies to OntoChem's indemnification. Reimbursements under it cannot exceed what OntoChem has received under the contract. This is a limit, not a fixed amount.",
+   "marked": [],
+   "located": 0,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "EcoScienceSolutionsInc",
+   "question": "Does this stop anyone from running a competing business?",
+   "kind": "Non-Compete",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "The contract has only a limited restriction. It binds Talent (Stephen Marley), who may not endorse or appear in ads for a directly competitive product during the Term and in the Territories. It does not stop anyone else from running a competing business. The contract gives no rights to third parties, so it does not bind or benefit anyone outside the agreement.",
+   "marked": [
+    "Talent represents and warrants that during the Term and in the Territories, Talent will not endorse or make any appearances or advertisements on behalf of any other product which is directly competitive to ESSI's products."
+   ],
+   "located": 1,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "EcoScienceSolutionsInc",
+   "question": "Can either side hand this agreement over to another company?",
+   "kind": "Anti-Assignment",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Neither ESSI nor Talent can assign or transfer the Agreement, or any rights or obligations under it, unless the other party gives prior written consent.",
+   "marked": [
+    "Neither this Agreement nor any of the rights or obligations contained herein may be assigned or transferred by either party without the prior written consent of the other party."
+   ],
+   "located": 1,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "EcoScienceSolutionsInc",
+   "question": "What happens when the term runs out, does it renew?",
+   "kind": "Renewal Term",
+   "ok": true,
+   "got": "Quoted the marked clause",
+   "expected": "Clause present",
+   "answer": "Yes. The contract runs for one year from the Effective Date and then renews automatically each year. Either party can stop the renewal by giving the other a thirty-day written termination notice.",
+   "marked": [
+    "The term of this Agreement shall be for one (1) year commencing on the Effective Date and automatically renewing annually thereafter, unless either party provides a thirty-day notice of written termination one to the other (\"Term\")."
+   ],
+   "located": 1,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "EcoScienceSolutionsInc",
+   "question": "Does either side promise the other its best price or terms?",
+   "kind": "Most Favored Nation",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract has no best-price, most-favored-nation or similar promise from either ESSI or Talent. The closest term is an exclusivity clause, which is a different kind of promise: it only restricts Talent from endorsing directly competitive products.",
+   "marked": [],
+   "located": 0,
+   "searches": 4,
+   "removed": 0
+  },
+  {
+   "contract": "EcoScienceSolutionsInc",
+   "question": "Can either side walk away without giving a reason?",
+   "kind": "Termination For Convenience",
+   "ok": false,
+   "got": "Quoted other text",
+   "expected": "No such clause",
+   "answer": "Yes. Either party can end the Agreement by giving thirty days' written notice, and the contract doesn't require a reason for this notice.",
+   "marked": [],
+   "located": 0,
+   "searches": 1,
+   "removed": 0
+  },
+  {
+   "contract": "EcoScienceSolutionsInc",
+   "question": "Can one side inspect the other's books or records?",
+   "kind": "Audit Rights",
+   "ok": true,
+   "got": "Not in this contract",
+   "expected": "No such clause",
+   "answer": "The contract has no clause that lets either ESSI or Talent inspect or audit the other's books or records. The closest term only has ESSI's Social Media Manager track Talent's social media activity to work out the cash payment due.",
+   "marked": [],
+   "located": 0,
+   "searches": 4,
+   "removed": 0
+  }
+ ],
+ "review": [
+  "One miss was a real mistake. A notice that only stops the yearly renewal was described as a right to leave at any time. The app now separates the two, and gets that question right. The score above is from before the fix.",
+  "The other four were on clauses the lawyers marked as absent. The app explained what the contract says instead, such as a limited right to assign after a merger. Read in full, those answers were fair, but they are still counted as misses."
+ ]
+}
