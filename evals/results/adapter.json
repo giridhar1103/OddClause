@@ -1,0 +1,96 @@
+{
+ "ks": [
+  1,
+  4,
+  8
+ ],
+ "train_contracts": 150,
+ "train_questions": 1247,
+ "rows": [
+  {
+   "test": "Same question types, new contracts",
+   "questions": 194,
+   "before": {
+    "dense": [
+     40.1,
+     63.1,
+     73.8
+    ],
+    "hybrid": [
+     44.7,
+     66.3,
+     76.4
+    ]
+   },
+   "after": {
+    "dense": [
+     59.6,
+     82.9,
+     92.1
+    ],
+    "hybrid": [
+     52.0,
+     74.5,
+     81.9
+    ]
+   }
+  },
+  {
+   "test": "New question types, new contracts",
+   "questions": 73,
+   "before": {
+    "dense": [
+     35.1,
+     64.3,
+     69.6
+    ],
+    "hybrid": [
+     48.5,
+     64.4,
+     73.2
+    ]
+   },
+   "after": {
+    "dense": [
+     49.5,
+     71.6,
+     78.7
+    ],
+    "hybrid": [
+     47.0,
+     65.7,
+     77.9
+    ]
+   }
+  },
+  {
+   "test": "A different dataset (NDAs)",
+   "questions": 194,
+   "before": {
+    "dense": [
+     39.6,
+     79.1,
+     90.5
+    ],
+    "hybrid": [
+     50.8,
+     81.7,
+     92.6
+    ]
+   },
+   "after": {
+    "dense": [
+     47.7,
+     80.6,
+     92.1
+    ],
+    "hybrid": [
+     52.2,
+     82.5,
+     93.6
+    ]
+   }
+  }
+ ],
+ "run_at": "2026-12-16"
+}
