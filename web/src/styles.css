@@ -176,7 +176,8 @@ cite { display: block; font: 400 0.75rem/1.4 var(--ui); color: var(--soft); marg
 .behind { margin-top: 6px; }
 .behind > div { margin-top: 8px; font-size: 0.875rem; display: grid; gap: 10px; }
 .timing { display: flex; gap: 2px; }
-.timing span { flex-basis: 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; background: #e7e9ed; padding: 3px 7px; font-size: 0.75rem; border-radius: 3px; }
+.timing { flex-wrap: wrap; }
+.timing span { flex-basis: 0; min-width: max-content; white-space: nowrap; background: #e7e9ed; padding: 3px 7px; font-size: 0.75rem; border-radius: 3px; }
 .timing span[data-step="read"] { background: #cfd4dd; }
 table { border-collapse: collapse; width: 100%; font-size: 0.8125rem; }
 th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }

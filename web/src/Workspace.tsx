@@ -410,7 +410,7 @@ function Behind({ a, show }: { a: Answer; show: Show }) {
             ))}
           </div>
           <p>
-            Searched for: {a.searches.join("; ")}.
+            Searched for: {a.searches.map((q) => `"${q}"`).join(", ")}.
             {a.removed > 0 &&
               ` ${a.removed} unsupported point${a.removed > 1 ? "s were" : " was"} removed.`}
           </p>

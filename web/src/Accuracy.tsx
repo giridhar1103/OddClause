@@ -58,8 +58,8 @@ export function Accuracy() {
           <section>
             <h2>Are the answers right?</h2>
             <p>
-              {data.answers.questions} questions on contracts the app had not been tuned on, about
-              half of them on things the contract doesn't contain. An answer counts as right only if
+              {data.answers.questions} questions on contracts the app had not been tuned on, half
+              of them on things the contract doesn't contain. An answer counts as right only if
               it quotes the clause the lawyers marked, or correctly says there isn't one.
             </p>
             <dl className="figures">
@@ -179,7 +179,13 @@ export function Accuracy() {
                     the same kinds of question, which the next section separates out.
                   </li>
                   <li>
-                    Grouped paragraphs score slightly higher, but by reading more text for each question:{" "}
+                    After fine-tuning, embeddings alone score highest here. The app still blends all
+                    three, because on 40 other contracts kept for choosing settings the blend was
+                    slightly ahead at 10 passages (94.5% against 93.6%), which is how many the app
+                    reads.
+                  </li>
+                  <li>
+                    Without fine-tuning, grouped paragraphs score slightly higher, but by reading more text for each question:{" "}
                     {size("paragraph")} characters a passage against {size("clause")}.
                   </li>
                   <li>

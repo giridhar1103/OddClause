@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 # Recall at 8 passages within one contract, in percent. Raise this when the score improves.
-FLOOR = 83.0
+FLOOR = 86.0
 
 if __name__ == "__main__":
     rows = json.loads(Path("data/evals/retrieval_quick.json").read_text())["results"]
