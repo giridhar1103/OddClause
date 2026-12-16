@@ -1,8 +1,10 @@
 """Load the sample sets: one written for this app, and public filings from CUAD (CC BY 4.0).
 
-  python -m clauselight.seed
+  python -m clauselight.seed            every set
+  python -m clauselight.seed NETGEAR    only sets whose name contains this
 """
 
+import sys
 from pathlib import Path
 
 from huggingface_hub import hf_hub_download
@@ -12,11 +14,10 @@ from . import db, folders, ingest
 CUAD = "CUAD_v1/full_contract_pdf/"
 PART2 = CUAD + "Part_II/Commercial Contracts (Part II-A)/"
 REAL = [
-    ("NETGEAR and Ingram Micro, 1996 to 1998", "A real distributor agreement and the two amendments that changed it.",
+    ("NETGEAR and Ingram Micro", "A real distributor agreement from 1996 and an amendment that changed its territory.",
      ["NETGEAR,INC_04_21_2003-EX-10.16-DISTRIBUTOR AGREEMENT",
-      "NETGEAR,INC_04_21_2003-EX-10.16-AMENDMENT TO THE DISTRIBUTOR AGREEMENT BETWEEN INGRAM MICRO AND NETGEAR-",
       "NETGEAR,INC_04_21_2003-EX-10.16- AMENDMENT #2 TO THE DISTRIBUTION AGREEMENT"],
-     ["Distributor Agreement.pdf", "Amendment 1.pdf", "Amendment 2.pdf"]),
+     ["Distributor Agreement.pdf", "Amendment 2.pdf"]),
     ("Slinger Bag consulting agreement", "A real 14 page agreement with one consultant. Good for asking questions.",
      ["SLINGERBAGINC_05_27_2020-EX-10.7-CONSULTING AGREEMENT"], ["Consulting Agreement.pdf"]),
 ]
@@ -62,7 +63,8 @@ def main() -> None:
     # Sample sets from earlier versions are removed.
     db.run("delete from workspaces where is_sample and not name = any(%s)", [w[0] for w in wanted])
     for w in wanted:
-        load(*w)
+        if len(sys.argv) < 2 or sys.argv[1].lower() in w[0].lower():
+            load(*w)
 
 
 if __name__ == "__main__":

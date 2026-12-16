@@ -163,30 +163,34 @@ def first_look(pairs: list[tuple[float, dict, dict]], docs: dict) -> None:
 
 # -- grouping ---------------------------------------------------------------------------------
 
-def group(pairs: list[tuple[dict, dict]]) -> list[list[dict]]:
-    """Join pairs that share a claim, so the same dispute in five documents is one finding."""
-    parent: dict[int, int] = {}
+def group(pairs: list[tuple[dict, dict]], most: int = 6, alike: float = 0.8) -> list[list[dict]]:
+    """Join pairs about the same property, so one dispute in five documents is one finding.
 
-    def root(x: int) -> int:
-        parent.setdefault(x, x)
-        while parent[x] != x:
-            parent[x] = parent[parent[x]]
-            x = parent[x]
-        return x
+    Sharing a claim isn't enough. In a real contract, chains of loosely related clauses would join up
+    into one group too broad to judge, so every member must also resemble every other.
+    """
+    vec: dict[int, np.ndarray] = {}
+    groups: list[dict[int, dict]] = []
 
-    by_id = {}
-    for a, b in pairs:
-        by_id[a["id"]], by_id[b["id"]] = a, b
-        parent[root(a["id"])] = root(b["id"])
-    # Two claims read from the same words are one source.
-    ordered = sorted(by_id.values(), key=lambda c: (str(c["document_id"]), c["start_char"]))
-    for x, y in zip(ordered, ordered[1:]):
-        if x["document_id"] == y["document_id"] and y["start_char"] < x["end_char"]:
-            parent[root(x["id"])] = root(y["id"])
-    groups = defaultdict(list)
-    for i, c in by_id.items():
-        groups[root(i)].append(c)
-    return [sorted(g, key=lambda c: c["id"])[:8] for g in groups.values()]
+    def like(x: dict, y: dict) -> float:
+        for c in (x, y):
+            if c["id"] not in vec:
+                vec[c["id"]] = c["embedding"].to_numpy()
+        return float(vec[x["id"]] @ vec[y["id"]])
+
+    def same_words(x: dict, y: dict) -> bool:
+        return x["document_id"] == y["document_id"] and x["start_char"] < y["end_char"] and y["start_char"] < x["end_char"]
+
+    for a, b in sorted(pairs, key=lambda p: -like(*p)):
+        for g in groups:
+            joined = [c for c in (a, b) if c["id"] in g or any(same_words(c, m) for m in g.values())]
+            extra = [c for c in (a, b) if c["id"] not in g and not any(same_words(c, m) for m in g.values())]
+            if joined and len(g) + len(extra) <= most and all(like(c, m) >= alike for c in extra for m in g.values()):
+                g.update({c["id"]: c for c in extra})
+                break
+        else:
+            groups.append({a["id"]: a, b["id"]: b})
+    return [sorted(g.values(), key=lambda c: c["id"]) for g in groups]
 
 
 # -- independent check --------------------------------------------------------------------------
@@ -435,6 +439,16 @@ def attach(workspace_id, groups: list[list[dict]], claims: dict[int, dict]):
     return out, olds
 
 
+def repeats(workspace_id, sources: list[dict]) -> bool:
+    """True when an existing finding already sets the same passages against each other."""
+    places = [(s["claim"]["document_id"], s["start"], s["end"]) for s in sources]
+    known: dict = defaultdict(list)
+    for r in db.rows("select finding_id, document_id, start_char, end_char from finding_sources join findings on findings.id = "
+                     "finding_id where workspace_id = %s and verification in ('verified', 'uncertain')", workspace_id):
+        known[r["finding_id"]].append((r["document_id"], r["start_char"], r["end_char"]))
+    return any(all(any(d == x and a < z and b > y for x, y, z in have) for d, a, b in places) for have in known.values())
+
+
 def save(workspace_id, g: list[dict], v: dict, old) -> bool:
     detected = {"claims": [c["id"] for c in g], "statements": [c["statement"] for c in g]}
     verified = {k: v[k] for k in ("verdict", "agree", "differ", "scope", "settle", "controls", "basis",
@@ -444,6 +458,8 @@ def save(workspace_id, g: list[dict], v: dict, old) -> bool:
             db.run("update findings set verification = 'rejected', verified = %s, updated_at = now() "
                    "where id = %s", Jsonb({**verified, "why": v["explanation"]}), old)
             log_action(workspace_id, old, "new evidence explains the difference", {"why": v["explanation"]})
+        return False
+    if not old and repeats(workspace_id, v["sources"]):
         return False
     state = "verified" if v["verdict"] == "confirmed" else "uncertain"
     fields = (v["category"], v["severity"], g[0]["topic"], g[0]["attribute"], v["title"][:140],
@@ -489,6 +505,12 @@ def computed(workspace_id, docs: list[dict]) -> set:
                          "Both files are identical." if p["same_file"] else
                          "The files differ, but every word in them is the same.", {},
                          [(a, 0, 120, "Original", "context"), (b, 0, 120, "Copy", "context")]))
+        elif p["inside"]:
+            small, big = p["inside"]
+            twins.add(small["id"])
+            made.append(("duplicate document", "minor", f"inside:{a['id']}:{b['id']}", f"{small['filename']} is part of {big['filename']}",
+                         f"Nearly everything in {small['filename']} also appears in {big['filename']}.", {},
+                         [(small, 0, 120, "Also in the other file", "context"), (big, 0, 120, "Contains it", "context")]))
         else:
             n = len(p["changes"])
             spans = []
@@ -496,7 +518,7 @@ def computed(workspace_id, docs: list[dict]) -> set:
                 spans += [(a, ch["a"]["start"], ch["a"]["end"], ch["a"]["text"][:60] or "(not there)", "conflicting"),
                           (b, ch["b"]["start"], ch["b"]["end"], ch["b"]["text"][:60] or "(removed)", "conflicting")]
             made.append(("duplicate document", "major", f"version:{a['id']}:{b['id']}",
-                         f"Two versions of the same document, {n}{'+' if n >= 40 else ''} changes",
+                         f"Two versions of the same document, {n}{'+' if n >= 40 else ''} change{'s' * (n > 1)}",
                          f"{a['filename']} and {b['filename']} share {p['likeness']:.0%} of their wording. "
                          "Check which one is in force.", {"changes": n}, spans))
     for m in structure.missing_attachments(docs):

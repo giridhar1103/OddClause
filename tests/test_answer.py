@@ -11,7 +11,7 @@ TEXT = ("1. Term. This agreement lasts two years. "
 
 
 def passage(n, a, b):
-    return Passage(n, n, [f"{n + 1}"], TEXT.index(a), TEXT.index(b) + len(b), 1, "")
+    return Passage(n, n, [f"{n + 1}"], TEXT.index(a), TEXT.index(b) + len(b), 1, "", doc=1, n=n)
 
 
 PASSAGES = [passage(0, "1. Term", "two years."), passage(1, "2. Notice", "60 days notice."),
@@ -20,12 +20,13 @@ PASSAGES = [passage(0, "1. Term", "two years."), passage(1, "2. Notice", "60 day
 
 @pytest.fixture
 def ask(monkeypatch):
-    def run(replies, found=(0, 1)):
+    def run(replies, found=(0, 1), disputes=()):
         seen = {"prompts": [], "searches": []}
-        monkeypatch.setattr(answer, "load", lambda _: PASSAGES)
+        monkeypatch.setattr(answer, "load", lambda *_: PASSAGES)
         monkeypatch.setattr(answer, "attach_pages", lambda *_: None)
+        monkeypatch.setattr(answer, "disputes", lambda _: disputes)
 
-        def search(_, passages, queries, k=10):
+        def search(passages, queries, k=10):
             seen["searches"].append(queries)
             return [passages[i] for i in (found if len(seen["searches"]) == 1 else (2,))]
 
@@ -35,15 +36,19 @@ def ask(monkeypatch):
 
         monkeypatch.setattr(answer, "search", search)
         monkeypatch.setattr(answer.llm, "ask", model)
-        out = answer.Answerer({"id": 1, "title": "T", "text": TEXT}).run("How do I leave?")
+        out = answer.Answerer({"id": 1, "title": "Lease No. 7", "filename": "lease.pdf", "text": TEXT}).run("How do I leave?")
         return out, seen
 
     return run
 
 
-def reply(status, points=(), searches=()):
+NO_SUM = {"formula": "", "unit": "", "inputs": []}
+
+
+def reply(status, points=(), searches=(), calculation=NO_SUM):
     return {"status": status, "searches": list(searches), "points": [
-        {"text": t, "quotes": [{"passage": p, "quote": q} for p, q in qs]} for t, qs in points]}
+        {"text": t, "quotes": [{"passage": p, "quote": q} for p, q in qs], "support": "direct",
+         "calculation": calculation} for t, qs in points]}
 
 
 GOOD = ("Either side can leave on 60 days' notice.", [(1, "end it on 60 days notice")])
@@ -67,6 +72,9 @@ def test_invented_quote_is_removed_if_it_comes_back(ask):
     bad = ("You can leave today.", [(1, "may end it at any time")])
     out, _ = ask([reply("answered", [GOOD, bad])])
     assert [p["text"] for p in out["points"]] == [GOOD[0]] and out["removed"] == 1
+    assert not out["lead_removed"]
+    out, _ = ask([reply("answered", [bad, GOOD])])
+    assert out["lead_removed"]
     out, _ = ask([reply("answered", [bad])])
     assert out["status"] == "unverified" and out["points"] == []
 
@@ -87,6 +95,33 @@ def test_missing_clause_gets_a_second_search(ask):
 def test_quote_credited_to_the_wrong_passage_is_corrected(ask):
     out, _ = ask([reply("answered", [(GOOD[0], [(0, "end it on 60 days notice")])])])
     assert out["points"][0]["quotes"][0]["passage"] == 1
+
+
+def test_document_names_are_not_mistaken_for_claims(ask):
+    out, seen = ask([reply("answered", [("Lease No. 7 lets either side leave on 60 days' notice.", GOOD[1])])])
+    assert len(seen["prompts"]) == 1 and out["removed"] == 0
+
+
+def test_sums_are_done_by_code_from_quoted_numbers(ask):
+    point = ("Two notices take {result}.", [(1, "end it on 60 days notice")])
+    inputs = [{"name": "a", "value": "60", "passage": 1, "quote": "60 days notice"}]
+    out, _ = ask([reply("answered", [point], calculation={"formula": "a * 2", "unit": "days", "inputs": inputs})])
+    assert out["points"][0]["text"] == "Two notices take 120 days."
+    assert out["points"][0]["support"] == "calculated"
+
+    inputs[0]["value"] = "90"
+    out, seen = ask([reply("answered", [point], calculation={"formula": "a * 2", "unit": "days", "inputs": inputs})])
+    assert "a = 90 is not in its quote" in seen["prompts"][1]
+    assert out["status"] == "unverified"
+
+
+def test_answer_from_disputed_text_says_so(ask):
+    at = TEXT.index("Either party")
+    clash = {"id": "f1", "title": "60 or 90 days", "explanation": "They differ.",
+             "sources": [{"document_id": 1, "start_char": at, "end_char": at + 40}]}
+    out, seen = ask([reply("answered", [GOOD])], disputes=[clash])
+    assert "60 or 90 days" in seen["prompts"][0]
+    assert out["points"][0]["disputed"] == ["f1"] and out["conflicts"] == [{"id": "f1", "title": "60 or 90 days"}]
 
 
 @pytest.mark.parametrize("raw, shown", [

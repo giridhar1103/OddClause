@@ -27,12 +27,16 @@ def copies(docs: list[dict]) -> list[dict]:
     for i, a in enumerate(docs):
         for b in docs[i + 1:]:
             same_file = a["sha256"] and a["sha256"] == b["sha256"]
-            like = 1.0 if same_file else overlap(marks[a["id"]], marks[b["id"]])
-            if like < 0.5:
+            x, y = marks[a["id"]], marks[b["id"]]
+            like = 1.0 if same_file else overlap(x, y)
+            small, big = (a, b) if len(x) <= len(y) else (b, a)
+            within = len(x & y) / max(1, min(len(x), len(y)))
+            inside = (small, big) if within > 0.96 and like < 0.9 else None
+            if like < 0.5 and not inside:
                 continue
             changes = word_changes(a["text"], b["text"]) if like < 1 else []
             out.append({"a": a, "b": b, "same_file": bool(same_file), "likeness": like,
-                        "changes": changes, "exact": not changes})
+                        "changes": changes, "exact": not changes, "inside": inside})
     return out
 
 
@@ -120,12 +124,20 @@ def missing_parents(docs: list[dict]) -> list[dict]:
         if not want:
             continue
         others = [o for o in docs if o["id"] != d["id"]]
+        # An agreement between the same two parties is the original, whatever it calls itself.
+        mine = _parties(d)
+        if any(len(mine & _parties(o)) >= 2 and not (o["profile"] or {}).get("changes") for o in others):
+            continue
         # The original may be titled differently, so its opening lines are searched as well.
         if any(len(want & _words(f"{o['title']} {o['kind']} {o['text'][:600]}")) >= 0.6 * len(want)
                for o in others):
             continue
         out.append({"document": d, "name": target})
     return out
+
+
+def _parties(doc: dict) -> set[str]:
+    return {" ".join(sorted(_words(e["name"]))) for e in (doc["profile"] or {}).get("entities", []) if _words(e["name"])}
 
 
 _DULL = frozenset("the a an of and between dated by to for as amended inc llc ltd co corp".split())

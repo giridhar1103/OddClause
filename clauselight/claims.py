@@ -232,7 +232,7 @@ def resolve_entities(workspace_id, named: list[dict]) -> dict[str, int]:
             hit = db.row("insert into entities (workspace_id, name, aliases) values (%s, %s, %s) "
                          "returning id", workspace_id, name, proper)["id"]
         else:
-            db.run("update entities set aliases = (select array_agg(distinct x) from unnest(aliases "
+            db.run("update entities set aliases = (select coalesce(array_agg(distinct x), '{}') from unnest(aliases "
                    "|| %s::text[]) x where x <> name) where id = %s and not locked",
                    [name, *proper], hit)
         for n in [name, *e["aliases"]]:
