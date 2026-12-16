@@ -459,13 +459,14 @@ def attach(workspace_id, groups: list[list[dict]], claims: dict[int, dict]):
 
 
 def repeats(workspace_id, sources: list[dict]) -> bool:
-    """True when an existing finding already sets the same passages against each other."""
+    """True when an existing finding already sets two of these passages against each other."""
     places = [(s["claim"]["document_id"], s["start"], s["end"]) for s in sources]
     known: dict = defaultdict(list)
     for r in db.rows("select finding_id, document_id, start_char, end_char from finding_sources join findings on findings.id = "
                      "finding_id where workspace_id = %s and verification in ('verified', 'uncertain')", workspace_id):
         known[r["finding_id"]].append((r["document_id"], r["start_char"], r["end_char"]))
-    return any(all(any(d == x and a < z and b > y for x, y, z in have) for d, a, b in places) for have in known.values())
+    return any(len({d if len({p[0] for p in places}) > 1 else (d, a) for d, a, b in places
+                    if any(d == x and a < z and b > y for x, y, z in have)}) >= 2 for have in known.values())
 
 
 def save(workspace_id, g: list[dict], v: dict, old) -> bool:

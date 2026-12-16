@@ -91,11 +91,12 @@ EXTRAS: dict[str, bool] = {}
 def main() -> None:
     db.init()
     made = [f() for f in FOLDERS]
-    if not WORK.exists():
-        raw = [analyse(f) for f in made]
+    # Finished folders are kept, so reading the results again costs nothing. Delete the file to start over.
+    raw = json.loads(WORK.read_text()) if WORK.exists() else []
+    for f in made[len(raw):]:
+        raw.append(analyse(f))
         WORK.parent.mkdir(parents=True, exist_ok=True)
         WORK.write_text(json.dumps(raw, indent=1))
-    raw = json.loads(WORK.read_text())
     for r, f in zip(raw, made):
         for marks in [m for _, m in f.conflicts] + f.traps:
             for file, words in marks.items():

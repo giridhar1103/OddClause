@@ -269,7 +269,7 @@ def parse(path: Path, on_page=None) -> Parsed:
                 bottom = max(bottoms)
         page.end = at
     text = "".join(parts)
-    if len(re.sub(r"\W", "", text)) < 200:
+    if len(re.sub(r"\W", "", text)) < 30:
         raise PdfError("No readable text was found in this PDF.")
     return Parsed(text, pages, sum(p.ocr for p in pages), _tables(path, pages, text))
 

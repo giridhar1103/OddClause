@@ -45,7 +45,17 @@ def test_friendly_errors(tmp_path):
     with pytest.raises(pdf.PdfError, match="The limit is"):
         pdf.parse(make(tmp_path / "long.pdf", settings.max_pages + 1))
     with pytest.raises(pdf.PdfError, match="No readable text"):
-        pdf.parse(make(tmp_path / "empty.pdf", 1, ["Hi"]))
+        blank = canvas.Canvas(str(tmp_path / "empty.pdf"))
+        blank.drawString(72, 700, "Hi")
+        blank.save()
+        pdf.parse(tmp_path / "empty.pdf")
+
+
+def test_a_short_page_is_still_a_document(tmp_path):
+    c = canvas.Canvas(str(tmp_path / "short.pdf"))
+    c.drawString(72, 700, "Rated output: 2,400 cans per hour. Electrical supply: 400 V.")
+    c.save()
+    assert "400 V" in pdf.parse(tmp_path / "short.pdf").text
 
 
 @pytest.mark.skipif(not shutil.which("tesseract"), reason="needs tesseract")
