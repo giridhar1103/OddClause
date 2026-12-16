@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type Evals, type RetrievalRow } from "./api";
 import { Bar } from "./Home";
 import { Footer, Header } from "./Shell";
+import { readPrefs } from "./store";
 
 const CHUNK: Record<string, string> = {
   fixed: "Every 500 characters",
@@ -33,6 +34,7 @@ export function Accuracy() {
     (x.tuned ? " + fine-tuning" : "");
   const groups = [...new Set(rows.map(label))];
   const best = Math.max(0, ...rows.map((x) => x.all.recall[3]));
+  useEffect(() => { document.documentElement.dataset.theme = readPrefs().dark ? "dark" : "light"; }, []);
   const pick = (chunking: string, context: boolean, mode: string) =>
     rows.find(
       (x) => !x.tuned && x.chunking === chunking && x.context === context && x.mode === mode,
@@ -49,10 +51,38 @@ export function Accuracy() {
       <main className="accuracy">
         <h1>How accurate is it?</h1>
         <p className="lead">
-          Two things can go wrong: the right clause isn't found, or the answer says something the
-          clause doesn't. Each is tested separately, against labels written by lawyers.
+          Three things can go wrong: a conflict is missed or imagined, the right clause isn't found, or an answer
+          says something the clause doesn't. Each is tested separately.
         </p>
         {error && <p className="error">{error}</p>}
+
+        {data?.conflicts && (
+          <section>
+            <h2>Are the conflicts real?</h2>
+            <p>
+              {data.conflicts.folders} folders with {data.conflicts.documents} documents were written with conflicts and traps
+              planted in them. A trap looks like a conflict and isn't one: 60 months and five years, or 5.2 metres and 17 feet.
+              Nothing in the app was tuned on these folders.
+            </p>
+            <dl className="figures">
+              {data.conflicts.summary.map((s) => (
+                <div key={s.label}><dt>{s.label}</dt><dd>{s.value}</dd><small>{s.note}</small></div>
+              ))}
+            </dl>
+            {data.conflicts.review && data.conflicts.review.length > 0 && (
+              <><h3>What this showed</h3><ul className="notes">{data.conflicts.review.map((x) => <li key={x}>{x}</li>)}</ul></>
+            )}
+            <details>
+              <summary>Every conflict and trap</summary>
+              <div className="wide"><table>
+                <thead><tr><th>Folder</th><th>Kind</th><th>What was planted</th><th>App</th></tr></thead>
+                <tbody>{data.conflicts.rows.map((x, i) => (
+                  <tr key={i}><td>{x.folder}</td><td>{x.kind}</td><td>{x.what}</td><td className={x.ok ? "" : "miss"}>{x.got}</td></tr>
+                ))}</tbody>
+              </table></div>
+            </details>
+          </section>
+        )}
 
         {data?.answers && (
           <section>
@@ -241,7 +271,8 @@ export function Accuracy() {
           <ul className="notes">
             <li>English contracts only. Scanned pages work, but poor scans lose words.</li>
             <li>
-              Tables are read as lines of text, so a fee schedule with many columns can be misread.
+              Tables with ruled lines are read cell by cell. Tables without lines are read as text, so their columns can be
+              mixed up.
             </li>
             <li>
               Comparison clauses come from US public company filings. They show what is common there,

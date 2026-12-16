@@ -48,10 +48,10 @@ function Connect({ onClose }: { onClose: () => void }) {
       <button className="icon close" onClick={() => ref.current?.close()} aria-label="Close">
         <X size={18} />
       </button>
-      <h2 id="connect-title">Use your contracts from another assistant</h2>
+      <h2 id="connect-title">Use your documents from another assistant</h2>
       <p>
         ClauseLight is also an MCP server. Add this address to Claude, Cursor or any MCP client and
-        it can search your uploaded contracts, read clauses and list key terms.
+        it can search your documents, read clauses and list every conflict with its sources.
       </p>
       <div className="copy">
         <input readOnly value={url || "Creating your address"} aria-label="MCP server address"
@@ -61,7 +61,7 @@ function Connect({ onClose }: { onClose: () => void }) {
         </button>
       </div>
       <p className="small" aria-live="polite">
-        {note || "Anyone with this address can read the contracts in this browser session, so keep it private."}
+        {note || "Anyone with this address can read the documents in this browser session, so keep it private."}
       </p>
     </dialog>
   );
@@ -71,10 +71,10 @@ export function Footer() {
   return (
     <footer className="foot">
       <p>
-        ClauseLight explains what a contract says. It is not a lawyer and this is not legal advice.
+        ClauseLight explains what documents say. It is not a lawyer and this is not legal advice.
       </p>
       <p>
-        Sample contracts and comparison clauses come from{" "}
+        Real sample contracts and comparison clauses come from{" "}
         <a href="https://www.atticusprojectai.org/cuad">CUAD</a> by The Atticus Project, CC BY 4.0.
         Built by <a href="https://giriworks.com">Giridhar</a>.
       </p>
