@@ -12,6 +12,8 @@ from __future__ import annotations
 import logging
 import re
 from collections import defaultdict
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from psycopg.types.json import Jsonb
@@ -144,9 +146,14 @@ def remember(looked: list[tuple[dict, dict, str, str]]) -> None:
                         [(a["id"], b["id"], o, w[:300]) for a, b, o, w in looked])
 
 
+def side_by_side(work, batches: list) -> Iterator:
+    """Run batches a few at a time and give back their results in order."""
+    with ThreadPoolExecutor(3) as pool:
+        yield from pool.map(work, batches)
+
+
 def first_look(pairs: list[tuple[float, dict, dict]], docs: dict) -> None:
-    for at in range(0, len(pairs), LOOK_BATCH):
-        part = pairs[at:at + LOOK_BATCH]
+    def look(part: list) -> None:
         lines = []
         for n, (_, a, b) in enumerate(part, 1):
             rel = values.relation(quantities(a), quantities(b))
@@ -159,6 +166,9 @@ def first_look(pairs: list[tuple[float, dict, dict]], docs: dict) -> None:
         blank = {"outcome": "maybe", "why": "not assessed in the first look"}
         remember([(a, b, got.get(n, blank)["outcome"], got.get(n, blank)["why"])
                   for n, (_, a, b) in enumerate(part, 1)])
+
+    for _ in side_by_side(look, [pairs[i:i + LOOK_BATCH] for i in range(0, len(pairs), LOOK_BATCH)]):
+        pass
 
 
 # -- grouping ---------------------------------------------------------------------------------
@@ -307,11 +317,11 @@ def background(docs: dict) -> str:
     return "\n".join(lines)
 
 
-def check(groups: list[list[dict]], docs: dict):
+def check(groups: list[list[dict]], docs: dict) -> Iterator[dict | None]:
     """Judge each group from the original text. Yields one verdict per group, or None."""
     reader = Reader(docs)
-    for at in range(0, len(groups), CHECK_BATCH):
-        part = groups[at:at + CHECK_BATCH]
+
+    def judge(part: list[list[dict]]) -> list[dict | None]:
         blocks = []
         for n, g in enumerate(part, 1):
             sources = "\n\n".join(
@@ -323,7 +333,10 @@ def check(groups: list[list[dict]], docs: dict):
             r = llm.ask("check", CHECK, prompt, CHECK_SCHEMA)
             info.update(groups=len(part), tokens_in=r.tokens_in, tokens_out=r.tokens_out)
         got = {v["group"]: v for v in r.data["groups"]}
-        yield from (settle(got.get(n), g, docs) for n, g in enumerate(part, 1))
+        return [settle(got.get(n), g, docs) for n, g in enumerate(part, 1)]
+
+    for verdicts in side_by_side(judge, [groups[i:i + CHECK_BATCH] for i in range(0, len(groups), CHECK_BATCH)]):
+        yield from verdicts
 
 
 def settle(v: dict | None, g: list[dict], docs: dict) -> dict | None:
