@@ -362,10 +362,10 @@ def settle(v: dict | None, g: list[dict], docs: dict) -> dict | None:
         return None
     sources = []
     for s in v["sources"]:
-        i = ord(s["source"].strip()[-1:].upper() or "?") - 65
-        if not 0 <= i < len(g):
-            continue
-        spot = place(s["quote"], g[i], g, docs)
+        # The letter is only a hint for where to look first. The quote decides.
+        letter = s["source"].strip()[-1:].upper() or "?"
+        i = ord(letter) - 65 if len(s["source"].strip()) <= 8 else -1
+        spot = place(s["quote"], g[i] if 0 <= i < len(g) else g[0], g, docs)
         # A source whose words can't be found is left out. Showing the claim it started from instead would
         # highlight something other than what was judged.
         if spot:
@@ -384,16 +384,19 @@ def settle(v: dict | None, g: list[dict], docs: dict) -> dict | None:
     if len(sides) < 2:
         v.update(verdict="rejected", recomputed="fewer than two sources take a position")
         return v
+    # Every position counts here, not only those called conflicting. Two outdated copies of the same figure
+    # agree with each other and still clash with the new one.
     read = [[q for q in values.read(docs[s["claim"]["document_id"]]["text"][s["start"]:s["end"]]) if q.kind != "number"]
-            for s in sides]
-    if all(read):
+            for s in sources]
+    if len(read) > 1 and all(read):
+        pairs = [(x, y) for i, x in enumerate(read) for y in read[i + 1:]]
         # Whatever the model calls it, code settles plain values: a percentage can't clash with a date,
         # and 72 hours is three days.
-        if not set.intersection(*({q.kind for q in r} for r in read)):
+        if not any({q.kind for q in x} & {q.kind for q in y} for x, y in pairs):
             v.update(verdict="rejected", category="different scope", recomputed="the sources state different kinds of value")
             return v
-        rels = {values.relation(x, y) for i, x in enumerate(read) for y in read[i + 1:]}
-        if rels == {"equal"} and all(len(r) == 1 for r in read) and len({s["claim"]["modality"] for s in sides}) == 1:
+        rels = {values.relation(x, y) for x, y in pairs}
+        if rels == {"equal"} and all(len(r) == 1 for r in read) and len({s["claim"]["modality"] for s in sources}) == 1:
             v.update(verdict="rejected", category="agreement", recomputed="the values are equal")
             return v
         v["recomputed"] = "the values differ" if "differ" in rels else ""

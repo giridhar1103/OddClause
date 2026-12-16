@@ -106,6 +106,20 @@ def test_a_source_with_invented_words_is_left_out():
     assert len(v["sources"]) == 1 and v["verdict"] == "rejected"
 
 
+def test_two_outdated_copies_do_not_hide_the_change():
+    """The lease and the broker's summary both say $8,400. The amendment says $10,750."""
+    docs = {"a": {"text": "Monthly base rent is $8,400.", "title": "Lease"}, "b": {"text": "Monthly base rent $8,400", "title": "Summary"},
+            "c": {"text": "From January 1, 2026, monthly base rent is $10,750.", "title": "Amendment"}}
+    group = [claim(i, k, (1, 0), docs[k]["text"]) for i, k in enumerate("abc", 1)]
+    v = verdict(category="outdated information")
+    v["sources"] = [{"source": "A", "value": "$8,400", "quote": "base rent is $8,400", "stance": "superseded"},
+                    {"source": "Summary", "value": "$8,400", "quote": "Monthly base rent $8,400", "stance": "superseded"},
+                    {"source": "First Amendment", "value": "$10,750", "quote": "monthly base rent is $10,750", "stance": "supporting"}]
+    got = conflicts.settle(v, group, docs)
+    assert got["verdict"] == "confirmed" and got["recomputed"] == "the values differ"
+    assert [s["claim"]["document_id"] for s in got["sources"]] == ["a", "b", "c"]
+
+
 def test_one_sided_findings_are_dropped():
     v = verdict()
     v["sources"] = v["sources"][:1]

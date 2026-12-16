@@ -65,7 +65,8 @@ def score(raw: list[dict], made: list[folders.Folder], extras: dict[str, bool]) 
             rows.append({"folder": folder.name, "kind": "conflict", "what": what, "ok": hit is not None,
                          "got": clashes[hit]["title"] if hit is not None else "not found"})
         for marks in folder.traps:
-            hit = next((f for f in clashes if covers(f, marks)), None)
+            # A finding about a planted conflict may quote a trap's words along the way.
+            hit = next((f for i, f in enumerate(clashes) if i not in used and covers(f, marks)), None)
             rows.append({"folder": folder.name, "kind": "trap", "what": " / ".join(marks.values()), "ok": hit is None,
                          "got": hit["title"] if hit else "left alone"})
         for name in folder.missing:
