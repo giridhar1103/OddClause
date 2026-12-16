@@ -1,37 +1,57 @@
 # ClauseLight
 
-Upload a contract, ask about it in plain words, and see the exact sentence behind every answer
-highlighted on the page. When the contract doesn't cover something, it says so.
+Find where a set of documents disagrees. Upload an agreement with its amendments, orders and invoices,
+and see every conflict side by side on the original pages, with the exact words highlighted. Ask
+questions and get answers with the sentence behind them, and a warning when that sentence is in dispute.
 
 Live: https://api.giriworks.com/clauselight/
 
-It runs on a four core server with no GPU. Parsing, embedding, search and reranking are all local.
-Only the final reading step calls a language model, and which one is a line of configuration.
+It runs on a four core server with no GPU. Parsing, embedding, search, reranking, arithmetic, dates and
+units are all local. A language model reads claims, judges meaning and writes answers, and which model is
+a line of configuration.
 
-## How a question is answered
+## How a conflict is found
 
 ```
-PDF -> text with positions -> clauses -> vectors + keyword index        (once per upload)
-
-question -> search -> read -> check -> answer with highlighted quotes
-              ^        |        |
-              |        |        +-- a quote or number isn't in the contract: redo, then drop
-              +--------+-- needs more, or is about to say "not in this contract"
+PDF -> words with positions -> clauses -> claims (one value or one rule each, tied to their words)
+                                            |
+     candidate pairs  <- same matter: embeddings, topic, entity, differing values
+            |
+     first look       <- loose on purpose: anything doubtful is kept
+            |
+     groups           <- one dispute in five documents is one finding
+            |
+     second reader    <- strict: sees the text around every source and tries to prove the conflict wrong
+            |
+     code             <- finds each quote on the page, recompares the values, checks who prevails
+            |
+     finding -> your decision -> history you can undo
 ```
 
-| Step | What it does | Where |
+Four rules shape it:
+
+- **The model never gives coordinates.** It quotes words. The app knows where each word is on the page.
+- **Code has the last word on plain values.** 72 hours is three days, and a column adds up or it doesn't.
+- **Newer doesn't mean right.** A document prevails only if one of them says so, and that sentence is quoted.
+- **Nothing is hidden.** Differences that turned out to be fine are listed with the reason.
+
+| Part | What it does | Where |
 |---|---|---|
-| Parse | Text layer by PDFium, character by character, so any span maps back to boxes on the page. Scanned pages go through Tesseract. Headers and footers are removed. | `pdf.py` |
-| Chunk | Follows the contract's own numbering, even when it runs inline. Each passage carries its section path. | `chunking.py` |
-| Embed | bge-small, int8, ONNX Runtime, stored in pgvector. Questions pass through an adapter fine-tuned on contracts. | `models.py` |
-| Retrieve | BM25 and vectors merged by reciprocal rank fusion, then a small cross-encoder is blended in. | `retrieval.py`, `search.py` |
-| Answer | A LangGraph flow: search, read, search again if needed, check, redraft once. Structured output. | `answer.py` |
-| Verify | Every quote must exist in the contract, and every number must appear in a cited passage. Failed points are redone, then removed. | `verify.py` |
-| Key terms | A 16 item checklist, each entry with evidence, compared with clauses from 510 public contracts. | `terms.py` |
-| Serve | FastAPI with streamed progress, a React page viewer, and an MCP server for other assistants. | `api.py`, `mcp_server.py` |
+| Read | Text by PDFium, word by word, correct under rotation and cropping. Scans go through Tesseract. Ruled tables are kept cell by cell. | `pdf.py` |
+| Split | Follows the document's own numbering, even when it runs inline. | `chunking.py` |
+| Claims | Single statements with value, conditions, exceptions and dates. One that can't be found on the page is dropped. Names for the same party are joined. | `claims.py` |
+| Values | Amounts, dates, periods and measures, compared with units. Column totals. Sums in answers. | `values.py` |
+| Conflicts | The pipeline above, run only for what is new when a document is added. | `conflicts.py` |
+| Without a model | Copies, versions, missing attachments, amendments without their agreement, wrong totals. | `structure.py` |
+| Search | BM25 and pgvector merged by rank, a cross-encoder blended in, and a question adapter fine-tuned on contracts. | `retrieval.py`, `search.py` |
+| Answers | A LangGraph flow: search, read, search again if needed, check every quote and number, redraft once. | `answer.py` |
+| Probes | "What disagrees with this?", checking a pasted text, and asking about a drawn box. | `probe.py` |
+| Review | Decisions with undo, findings reopened by new evidence, what-if without a document, private copies, reports. | `workspace.py`, `report.py` |
+| Jobs | A queue in PostgreSQL. Interrupted work resumes, and no pair is judged twice. | `ingest.py` |
+| Serve | FastAPI, a React workspace, and an MCP server so other assistants can list conflicts. | `api.py`, `mcp_server.py` |
 
-Every run is traced with OpenTelemetry to Arize Phoenix. Traces hold timings and counts, never
-contract text.
+Every run is traced with OpenTelemetry to Arize Phoenix. Traces hold timings and counts, never document
+text.
 
 ## Accuracy
 
@@ -68,7 +88,7 @@ cp providers.example.json providers.json     # any OpenAI-compatible endpoint, o
 export LLM_API_KEY=...  CLAUSELIGHT_SECRET=$(openssl rand -hex 32)
 docker compose up --build
 docker compose exec app python -m clauselight.library   # comparison clauses, about 5 minutes
-docker compose exec app python -m clauselight.seed      # three sample contracts
+docker compose exec app python -m clauselight.seed      # sample sets, uses the model
 ```
 
 Then open http://localhost:8060.
@@ -78,6 +98,7 @@ Then open http://localhost:8060.
 ```sh
 pytest                          # set CLAUSELIGHT_TEST_DB to include the API tests
 python -m evals.retrieval       # every chunking and search setup, local, no language model
+python -m evals.conflicts       # planted conflicts and traps in folders the app never saw
 python -m evals.answers         # whole PDFs, end to end, scored against lawyers' labels
 python -m evals.adapter         # fine-tune and measure the question adapter (needs PyTorch)
 ```
@@ -87,14 +108,14 @@ CI runs the tests and the retrieval benchmark, and fails if recall drops below t
 ## Privacy and safety
 
 - Uploads belong to an anonymous browser session and are deleted after 24 hours, with their text,
-  vectors and answers.
-- Contract text is treated as untrusted. The model has no tools, and instructions inside a contract
-  are read as contract text.
+  vectors, claims, findings and answers. Deleting one document removes what depended on it at once.
+- Document text is treated as untrusted. The model has no tools, and instructions inside a document
+  are read as document text.
 - Questions and uploads have daily limits per visitor and for the whole site.
 - The passages needed for a question are sent to the configured model provider. Choose one whose
   terms suit the documents you upload, or run a local model.
 
-This explains what a contract says. It is not legal advice.
+This explains what documents say. It is not legal advice.
 
 ## Data
 

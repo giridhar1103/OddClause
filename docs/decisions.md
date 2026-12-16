@@ -28,3 +28,29 @@ in the test set had a clean text layer and their own structure.
 
 **PostgreSQL for everything.** One contract has a few hundred passages at most, so pgvector scans
 them exactly. There is no index to tune and deleting a contract removes every trace in one statement.
+
+**Quotes instead of boxes.** Published tests of vision models put their evidence boxes far from where
+people would draw them, while asking for quotes and locating them afterwards found several times more. So
+the model quotes, and the position comes from the parser.
+
+**Two readers with opposite instructions.** The first keeps anything doubtful, because a discarded pair is
+gone. The second gets the surrounding clauses and is told to prove the conflict wrong. Work on policy
+documents (CLASH, 2026) found that this context is what removes false alarms, and that the commonest one
+is a general rule set against its own exception.
+
+**A settled conflict is still a finding.** An early version threw away conflicts that a precedence clause
+resolves. But the person holding the losing document is the one who needs to know, so they are kept and
+the prevailing document is named.
+
+**Groups need every member to be alike.** Joining pairs that share a claim worked on short samples. On a
+real distributor agreement it chained seventeen loosely related clauses into one group, which was then
+rejected as a whole, hiding a real change.
+
+**Selection is drawn from stored word positions, not a browser text layer.** Selected text, citations and
+highlights share one set of coordinates, so they can't drift apart, and scanned pages behave the same.
+
+**PDFium is behind a lock.** It is not safe to enter from two threads. A browser asking for several pages
+at once could hang the server. Rendered pages are kept on disk, so the lock is rarely waited on.
+
+**Retries are for outages.** A failed model call is tried again later. A bug is not, because it would fail
+the same way and pay for the model each time.
