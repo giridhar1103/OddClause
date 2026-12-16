@@ -75,14 +75,26 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
     root.scrollTo({ top, behavior: still ? "auto" : "smooth" });
   }, [scroller]);
 
-  // Move to the evidence once the document is laid out.
+  // Move to the evidence once the document is laid out. A narrow pane zooms in first, so the text can be
+  // read without touching anything.
   const target = pane.lit[pane.active]?.quote;
+  const goal = useRef<Rect | null>(null);
   useEffect(() => {
     if (!doc) return;
     const at = target?.boxes[0];
-    if (at) scrollTo(at.page, at.rects[0][1]);
-    else if (pane.page) scrollTo(pane.page);
+    const width = scroller.current?.clientWidth ?? 0;
+    if (at) {
+      goal.current = at.rects[0];
+      const wanted = width < 340 ? 2 : width < 600 ? 1.5 : 1;
+      if (wanted > zoom) setZoom(wanted);
+      window.requestAnimationFrame(() => {
+        const root = scroller.current;
+        if (root && goal.current) root.scrollLeft = Math.max(0, ((goal.current[0] + Math.min(goal.current[2], goal.current[0] + 0.5)) / 2) * root.scrollWidth - root.clientWidth / 2);
+        scrollTo(at.page, at.rects[0][1]);
+      });
+    } else if (pane.page) scrollTo(pane.page);
   }, [doc, pane.nonce, scrollTo]);
+  useEffect(() => setZoom(1), [s.panes.length]);
   useEffect(() => {
     const at = hits?.[hit]?.boxes[0];
     if (at) scrollTo(at.page, at.rects[0][1]);
@@ -337,6 +349,7 @@ function PageView({ doc, page, zoom, lit, active, nonce, hits, hit, uses, draw, 
     }
   };
   const up = (e: PointerEvent) => {
+    if (e.button !== 0) return;
     if (drag) {
       const rect: Rect = [Math.min(drag.from.x, drag.to.x), Math.min(drag.from.y, drag.to.y), Math.max(drag.from.x, drag.to.x), Math.max(drag.from.y, drag.to.y)];
       setDrag(null);
@@ -378,7 +391,7 @@ function PageView({ doc, page, zoom, lit, active, nonce, hits, hit, uses, draw, 
             <span key={j} className="lit" data-mark={l.mark} data-active={l.i === active}
               style={{ ...place(r), opacity: s.prefs.strength, animationDelay: `${j * 60}ms` }} />
           ))}
-          {l.label && <em className="lit-label" data-mark={l.mark} style={{ left: `${l.rects[0][0] * 100}%`, top: `${l.rects[0][1] * 100}%` }}>{l.label}</em>}
+          {l.label && <em className="lit-label" data-mark={l.mark} data-room={l.rects[0][0] > 0.3} style={{ left: `${l.rects[0][0] * 100}%`, top: `${(l.rects[0][0] > 0.3 ? l.rects[0][1] : l.rects[l.rects.length - 1][3]) * 100}%` }}>{l.label}</em>}
         </Fragment>
       ))}
       {selected.map((w) => <span key={w[0]} className="picked" style={place(w.slice(2, 6) as Rect, 0.15)} />)}

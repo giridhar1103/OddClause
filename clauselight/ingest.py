@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import shutil
 import threading
 import time
 from pathlib import Path
@@ -18,7 +19,7 @@ from psycopg.types.json import Jsonb
 from . import claims, conflicts, db, llm, models, terms
 from .chunking import clause, contextual
 from .config import settings
-from .pdf import PdfError, parse
+from .pdf import PdfError, parse, render
 from .tracing import step
 
 log = logging.getLogger(__name__)
@@ -29,6 +30,23 @@ ATTEMPTS = 4
 
 def file_of(document_id) -> Path:
     return settings.data / "uploads" / f"{document_id}.pdf"
+
+
+def picture_of(document_id, page: int, width: int) -> bytes:
+    """A rendered page, kept on disk so each is drawn once."""
+    kept = settings.data / "pages" / str(document_id) / f"{page}-{width}.webp"
+    if not kept.exists():
+        data = render(file_of(document_id), page, width)
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_bytes(data)
+        return data
+    return kept.read_bytes()
+
+
+def forget(document_id) -> None:
+    """Remove everything kept on disk for a document."""
+    file_of(document_id).unlink(missing_ok=True)
+    shutil.rmtree(settings.data / "pages" / str(document_id), ignore_errors=True)
 
 
 def _guess_title(text: str, filename: str) -> str:
@@ -215,7 +233,7 @@ def purge() -> None:
                     "w.expires_at < now()")
     db.run("delete from workspaces where expires_at < now()")
     for r in files:
-        file_of(r["id"]).unlink(missing_ok=True)
+        forget(r["id"])
     db.run("delete from usage where day < current_date - 7")
     db.run("delete from jobs where status in ('done', 'failed') and created_at < now() - interval '3 days'")
 

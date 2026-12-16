@@ -104,7 +104,7 @@ def remove_document(doc: dict) -> None:
     did, ws = str(doc["id"]), doc["workspace_id"]
     touched = [r["finding_id"] for r in db.rows("select distinct finding_id from finding_sources where document_id = %s", did)]
     db.run("delete from documents where id = %s", did)
-    ingest.file_of(doc["id"]).unlink(missing_ok=True)
+    ingest.forget(doc["id"])
     for f in touched:
         left = db.rows("select side, stance from finding_sources where finding_id = %s", f)
         sides = {s["side"].lower() for s in left if s["stance"] != "context"}

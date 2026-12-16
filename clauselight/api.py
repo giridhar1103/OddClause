@@ -22,7 +22,6 @@ from pydantic import BaseModel, Field
 from . import conflicts, db, ingest, llm, mcp_server, models, probe, report, workspace
 from .answer import Answerer
 from .config import settings
-from .pdf import render
 
 log = logging.getLogger(__name__)
 COOKIE = "clauselight"
@@ -199,7 +198,7 @@ def delete_workspace(w: dict = Depends(editable)):
     files = db.rows("select id from documents where workspace_id = %s", w["id"])
     db.run("delete from workspaces where id = %s", w["id"])
     for d in files:
-        ingest.file_of(d["id"]).unlink(missing_ok=True)
+        ingest.forget(d["id"])
 
 
 @app.post("/api/workspaces/{ws_id}/rename", status_code=204)
@@ -265,7 +264,7 @@ def page_image(number: int, w: int = 1100, d: dict = Depends(document)):
     if not 1 <= number <= d["page_count"]:
         raise HTTPException(404, "No such page.")
     width = next((x for x in (260, 800, 1100, 1600, 2400) if x >= w), 2400)
-    return Response(render(ingest.file_of(d["id"]), number, width), media_type="image/webp",
+    return Response(ingest.picture_of(d["id"], number, width), media_type="image/webp",
                     headers={"Cache-Control": "private, max-age=3600"})
 
 

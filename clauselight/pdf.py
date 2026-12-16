@@ -12,6 +12,7 @@ import io
 import logging
 import re
 import subprocess
+import threading
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,6 +24,9 @@ import pypdfium2.raw as raw
 from .config import settings
 
 log = logging.getLogger(__name__)
+# PDFium must never be entered by two threads at once. Without this, a browser that asks for several
+# pages together can hang the server.
+_engine = threading.RLock()
 
 
 class PdfError(Exception):
@@ -135,8 +139,7 @@ def _text_layer(page: pdfium.PdfPage) -> list[_Raw]:
     return lines
 
 
-def _ocr(page: pdfium.PdfPage) -> list[_Raw]:
-    image = page.render(scale=200 / 72, grayscale=True).to_pil()
+def _ocr(image) -> list[_Raw]:
     buf = io.BytesIO()
     image.save(buf, "PNG")
     try:
@@ -193,32 +196,38 @@ def _runs(raw_line: _Raw, at: int) -> list[tuple[int, int, float, float, float, 
 
 def parse(path: Path, on_page=None) -> Parsed:
     try:
-        doc = pdfium.PdfDocument(path)
+        with _engine:
+            doc = pdfium.PdfDocument(path)
+            count = len(doc)
     except pdfium.PdfiumError as e:
         if "password" in str(e).lower():
             raise PdfError("This PDF is password protected. Upload an unlocked copy.") from e
         raise PdfError("This file could not be opened as a PDF.") from e
     try:
-        if len(doc) == 0:
+        if count == 0:
             raise PdfError("This PDF has no pages.")
-        if len(doc) > settings.max_pages:
-            raise PdfError(f"This PDF has {len(doc)} pages. The limit is {settings.max_pages}.")
+        if count > settings.max_pages:
+            raise PdfError(f"This PDF has {count} pages. The limit is {settings.max_pages}.")
         pages, content, scanned = [], [], 0
-        for i in range(len(doc)):
+        for i in range(count):
             # One damaged page is recorded and skipped. The rest of the document still counts.
             lines, used_ocr, problem, w, h, turn = [], False, None, 612.0, 792.0, 0
             try:
-                page = doc[i]
-                w, h, turn = *page.get_size(), page.get_rotation()
-                lines = _text_layer(page)
-                if sum(len(x.text.strip()) for x in lines) < 40 and _has_image(page):
+                # The lock is taken page by page, so people can keep reading while a file is processed.
+                with _engine:
+                    page = doc[i]
+                    w, h, turn = *page.get_size(), page.get_rotation()
+                    lines = _text_layer(page)
+                    needs_ocr = sum(len(x.text.strip()) for x in lines) < 40 and _has_image(page)
+                    image = page.render(scale=200 / 72, grayscale=True).to_pil().copy() if needs_ocr else None
+                    page.close()
+                if needs_ocr:
                     scanned += 1
                     if scanned > settings.max_ocr_pages:
                         raise PdfError("This PDF has more than "
                                        f"{settings.max_ocr_pages} scanned pages, which is over "
                                        "the limit for scanned files.")
-                    lines, used_ocr = _ocr(page), True
-                page.close()
+                    lines, used_ocr = _ocr(image), True
             except PdfError as e:
                 if "limit" in str(e):
                     raise
@@ -229,9 +238,10 @@ def parse(path: Path, on_page=None) -> Parsed:
             pages.append(Page(i + 1, w, h, ocr=used_ocr, rotation=turn, error=problem))
             content.append(lines)
             if on_page:
-                on_page(i + 1, len(doc))
+                on_page(i + 1, count)
     finally:
-        doc.close()
+        with _engine:
+            doc.close()
 
     drop = _furniture(content)
     parts: list[str] = []
@@ -328,16 +338,21 @@ def boxes_for(page_lines: list, start: int, end: int) -> list[list[float]]:
     return out
 
 
+def _picture(path: Path, number: int, scale_for):
+    with _engine:
+        doc = pdfium.PdfDocument(path)
+        try:
+            page = doc[number - 1]
+            return page.render(scale=scale_for(page)).to_pil().convert("RGB").copy()
+        finally:
+            doc.close()
+
+
 def render(path: Path, number: int, width: int) -> bytes:
-    doc = pdfium.PdfDocument(path)
-    try:
-        page = doc[number - 1]
-        image = page.render(scale=width / page.get_width()).to_pil().convert("RGB")
-        buf = io.BytesIO()
-        image.save(buf, "WEBP", quality=82)
-        return buf.getvalue()
-    finally:
-        doc.close()
+    image = _picture(path, number, lambda page: width / page.get_width())
+    buf = io.BytesIO()
+    image.save(buf, "WEBP", quality=82)
+    return buf.getvalue()
 
 
 def words_in(page_lines: list, rect: list[float]) -> tuple[int, int] | None:
@@ -350,16 +365,10 @@ def words_in(page_lines: list, rect: list[float]) -> tuple[int, int] | None:
 
 def crop(path: Path, number: int, rect: list[float], width: int = 900) -> bytes:
     """Part of a page as a PNG, for reports and for reading a drawn region."""
-    doc = pdfium.PdfDocument(path)
-    try:
-        page = doc[number - 1]
-        x0, y0, x1, y1 = rect
-        scale = min(5.0, width / max(1.0, page.get_width() * (x1 - x0)))
-        image = page.render(scale=scale).to_pil().convert("RGB")
-        w, h = image.size
-        buf = io.BytesIO()
-        image.crop((int(x0 * w), int(y0 * h), max(int(x1 * w), int(x0 * w) + 2),
-                    max(int(y1 * h), int(y0 * h) + 2))).save(buf, "PNG")
-        return buf.getvalue()
-    finally:
-        doc.close()
+    x0, y0, x1, y1 = rect
+    image = _picture(path, number, lambda page: min(5.0, width / max(1.0, page.get_width() * (x1 - x0))))
+    w, h = image.size
+    buf = io.BytesIO()
+    image.crop((int(x0 * w), int(y0 * h), max(int(x1 * w), int(x0 * w) + 2),
+                max(int(y1 * h), int(y0 * h) + 2))).save(buf, "PNG")
+    return buf.getvalue()

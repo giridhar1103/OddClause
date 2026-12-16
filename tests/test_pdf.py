@@ -98,3 +98,14 @@ def test_table_cells_know_their_labels_and_place(tmp_path):
     assert cell.box[0] <= words[0] and words[2] <= cell.box[2]
     assert pdf.words_in([(x.start, x.end, x.runs) for x in p.pages[0].lines],
                         list(cell.box)) == (cell.start, cell.end)
+
+
+def test_many_pages_at_once(tmp_path):
+    """A browser asks for several pages together, while another file may be being read."""
+    from concurrent.futures import ThreadPoolExecutor
+    path = make(tmp_path / "a.pdf", 6)
+    with ThreadPoolExecutor(8) as pool:
+        pictures = [pool.submit(pdf.render, path, 1 + i % 6, 400 + 100 * (i % 3)) for i in range(40)]
+        texts = [pool.submit(pdf.parse, path) for _ in range(4)]
+        assert all(len(f.result(timeout=30)) > 500 for f in pictures)
+        assert len({f.result(timeout=30).text for f in texts}) == 1

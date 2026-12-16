@@ -1,5 +1,5 @@
 :root {
-  --paper: #ffffff; --desk: #f3f4f6; --well: var(--well); --line: #dcdfe5; --edge: var(--edge); --ink: #15171c; --body: var(--body); --soft: #5a606c;
+  --paper: #ffffff; --desk: #f3f4f6; --well: var(--well); --line: #dcdfe5; --edge: #aab0bc; --ink: #15171c; --body: var(--body); --soft: #5a606c;
   --hover: var(--hover); --mark: #ffe14d; --mark-soft: #fff3b0; --on-ink: #ffffff;
   --blue: #1f6feb; --green: #18794e; --red: #c4281c; --amber: #8f5200; --purple: #6e40c9; --gray: #5a606c;
   --blue-bg: #dbe9ff; --green-bg: #d8f2e2; --red-bg: #ffe1dd; --amber-bg: #ffead1; --purple-bg: #ebe2fd; --gray-bg: #e6e8ec;
