@@ -479,15 +479,28 @@ def attach(workspace_id, groups: list[list[dict]], claims: dict[int, dict]):
     return out, olds
 
 
-def repeats(workspace_id, sources: list[dict]) -> bool:
-    """True when an existing finding already sets two of these passages against each other."""
-    places = [(s["claim"]["document_id"], s["start"], s["end"]) for s in sources]
+NEIGHBOUR = 160      # characters; about one sentence
+
+
+def repeats(workspace_id, sources: list[dict], topic: str) -> bool:
+    """True when an existing finding already sets two of these passages against each other.
+
+    On the same topic, the sentence next door counts as the same passage: "belongs to the Client" and "assigns
+    all rights to the Client" are one rule.
+    """
     known: dict = defaultdict(list)
-    for r in db.rows("select finding_id, document_id, start_char, end_char from finding_sources join findings on findings.id = "
+    for r in db.rows("select finding_id, document_id, start_char, end_char, topic from finding_sources join findings on findings.id = "
                      "finding_id where workspace_id = %s and verification in ('verified', 'uncertain')", workspace_id):
-        known[r["finding_id"]].append((r["document_id"], r["start_char"], r["end_char"]))
-    return any(len({d if len({p[0] for p in places}) > 1 else (d, a) for d, a, b in places
-                    if any(d == x and a < z and b > y for x, y, z in have)}) >= 2 for have in known.values())
+        known[r["finding_id"]].append(r)
+    places = [(s["claim"]["document_id"], s["start"], s["end"]) for s in sources]
+    several = len({p[0] for p in places}) > 1
+    for have in known.values():
+        slack = NEIGHBOUR if have[0]["topic"] == topic else 0
+        met = {d if several else (d, a) for d, a, b in places
+               if any(d == r["document_id"] and a < r["end_char"] + slack and b > r["start_char"] - slack for r in have)}
+        if len(met) >= 2:
+            return True
+    return False
 
 
 def save(workspace_id, g: list[dict], v: dict, old) -> bool:
@@ -500,7 +513,7 @@ def save(workspace_id, g: list[dict], v: dict, old) -> bool:
                    "where id = %s", Jsonb({**verified, "why": v["explanation"]}), old)
             log_action(workspace_id, old, "new evidence explains the difference", {"why": v["explanation"]})
         return False
-    if not old and repeats(workspace_id, v["sources"]):
+    if not old and repeats(workspace_id, v["sources"], g[0]["topic"]):
         return False
     state = "verified" if v["verdict"] == "confirmed" else "uncertain"
     fields = (v["category"], v["severity"], g[0]["topic"], g[0]["attribute"], v["title"][:140],
