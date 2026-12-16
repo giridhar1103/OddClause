@@ -1,6 +1,7 @@
 """End-to-end answer test on whole PDFs, scored against lawyers' labels without a judge model.
 
-  python -m evals.answers
+  python -m evals.answers        all six contracts
+  python -m evals.answers 1      only the first, as a quick check (nothing is published)
 
 For each contract, questions are drawn from clause types the CUAD lawyers found in it and from types
 they found to be absent. An answer is right when it quotes text the lawyers marked, or, for a type
@@ -14,6 +15,7 @@ from __future__ import annotations
 import json
 import random
 import statistics
+import sys
 import time
 import zlib
 from pathlib import Path
@@ -92,10 +94,11 @@ def locate(label: str, text: str) -> list[tuple[int, int]]:
 def main() -> None:
     db.init()
     rows, times = [], []
-    for title, file, labels in choose():
+    for title, file, labels in choose()[:int(sys.argv[1]) if len(sys.argv) > 1 else None]:
         path = hf_hub_download(REPO, file, repo_type="dataset")
-        doc_id = ingest.submit("eval", Path(file).name, Path(path).read_bytes())
-        db.run("update documents set status = 'working' where id = %s", doc_id)
+        ws = db.row("insert into workspaces (owner, name) values ('eval', 'answers') returning id")["id"]
+        doc_id = ingest.submit(ws, "eval", Path(file).name, Path(path).read_bytes())
+        db.run("delete from jobs where document_id = %s", doc_id)     # only reading is needed, not analysis
         ingest.process({"id": doc_id, "filename": Path(file).name})
         doc = db.row("select * from documents where id = %s", doc_id)
         rng = random.Random(title)
@@ -123,9 +126,10 @@ def main() -> None:
                          "searches": len(r["searches"]), "removed": r["removed"]})
             print(f"  {'ok  ' if ok else 'MISS'} {kind}: {r['status']} ({times[-1]:.0f}s)",
                   flush=True)
-            save(rows, times)
-        db.run("delete from documents where id = %s", doc_id)
-        ingest.file_of(doc_id).unlink(missing_ok=True)
+            if len(sys.argv) < 2:
+                save(rows, times)
+        db.run("delete from workspaces where id = %s", ws)
+        ingest.forget(doc_id)
 
 
 def save(rows: list[dict], times: list[float]) -> None:

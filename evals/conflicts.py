@@ -86,7 +86,23 @@ def score(raw: list[dict], made: list[folders.Folder], extras: dict[str, bool]) 
 
 
 # Findings that match no planted conflict, read against the documents: True if a careful reader would agree.
-EXTRAS: dict[str, bool] = {}
+EXTRAS: dict[str, bool] = {
+    "Outside caterers allowed with approval, or only approved list": True,
+    "Outside caterer needs approval; Saffron Yard approval unknown": True,
+    "Saffron Yard used; venue approval not shown": True,
+    "320 chairs provided versus 360 guests catered": True,
+}
+
+REVIEW = [
+    "These are the results of a single run on folders written after the detector was finished. Two other folders were used "
+    "before that to find and fix bugs.",
+    "Two misses never got past the first filter, because \"closing time\" and \"dinner end time\" were not seen as the same matter. "
+    "The filter has since been loosened, and both are now found. The score above is from before that change.",
+    "One miss needs a date worked out from another date: \"sixty days before the event\" against \"August 28\". The app doesn't do that.",
+    "One miss was a fault in the test. Insurance of at least £5,000,000 also satisfies a rule asking for £2,000,000, so the app was "
+    "right to leave it alone. It still counts as a miss.",
+    "Four findings nobody planted were fair, such as 320 chairs for 360 guests. Two of them made nearly the same point.",
+]
 
 
 def main() -> None:
@@ -117,7 +133,7 @@ def main() -> None:
     old = json.loads(OUT.read_text()) if OUT.exists() else {}
     OUT.write_text(json.dumps({
         "folders": len(made), "documents": sum(len(f.files) for f in made), "run_at": time.strftime("%Y-%m-%d"),
-        "review": old.get("review", []), "rows": s["rows"],
+        "review": old.get("review") or REVIEW, "rows": s["rows"],
         "summary": [{"label": "planted conflicts found", "value": part("conflict"), "note": "both sides quoted in one finding"},
                     {"label": "traps left alone", "value": part("trap"), "note": "pairs that only look like conflicts"},
                     {"label": "reported conflicts that are real", "value": f"{s['right']} of {s['right'] + s['wrong']}",

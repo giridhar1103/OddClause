@@ -1,0 +1,255 @@
+{
+ "folders": 2,
+ "documents": 8,
+ "run_at": "2026-12-16",
+ "review": [
+  "These are the results of a single run on folders written after the detector was finished. Two other folders were used before that to find and fix bugs.",
+  "Two misses never got past the first filter, because \"closing time\" and \"dinner end time\" were not seen as the same matter. The filter has since been loosened, and both are now found. The score above is from before that change.",
+  "One miss needs a date worked out from another date: \"sixty days before the event\" against \"August 28\". The app doesn't do that.",
+  "One miss was a fault in the test. Insurance of at least \u00a35,000,000 also satisfies a rule asking for \u00a32,000,000, so the app was right to leave it alone. It still counts as a miss.",
+  "Four findings nobody planted were fair, such as 320 chairs for 360 guests. Two of them made nearly the same point."
+ ],
+ "rows": [
+  {
+   "folder": "Software subscription",
+   "kind": "conflict",
+   "what": "when data is deleted",
+   "ok": true,
+   "got": "Data deleted in 30 days or 90 days"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "conflict",
+   "what": "limit of liability",
+   "ok": true,
+   "got": "Liability: 12 months of fees or twice annual fee"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "conflict",
+   "what": "availability",
+   "ok": true,
+   "got": "Availability 99.5% or 99.9% monthly"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "conflict",
+   "what": "support hours",
+   "ok": true,
+   "got": "Critical support 24/7 within 1 hour or weekdays only"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "conflict",
+   "what": "where data is kept",
+   "ok": true,
+   "got": "Data stored in Norway and Sweden only, or also US"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "conflict",
+   "what": "training on customer data",
+   "ok": true,
+   "got": "No model training on data versus usage data used"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "conflict",
+   "what": "price rises",
+   "ok": true,
+   "got": "No fee increase in first term vs 5% yearly rise"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "trap",
+   "what": "thirty-six (36) months / three years",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "trap",
+   "what": "forty-eight (48) hours / two days",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "trap",
+   "what": "$54,000 / $48,600",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "trap",
+   "what": "one hundred and fifty (150) / 150 users",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "trap",
+   "what": "payable within thirty (30) days / Valid for thirty (30) days",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "trap",
+   "what": "thirty (30) days after this Agreement ends / kept for thirty (30) days",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Software subscription",
+   "kind": "trap",
+   "what": "sixty (60) days written notice / thirty (30) days notice",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "conflict",
+   "what": "number of people",
+   "ok": true,
+   "got": "Hall capacity 320 versus 360 catered guests"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "conflict",
+   "what": "when the evening ends",
+   "ok": false,
+   "got": "not found"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "conflict",
+   "what": "outside caterers",
+   "ok": true,
+   "got": "Outside caterers allowed with approval, or not allowed"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "conflict",
+   "what": "insurance the organiser needs",
+   "ok": false,
+   "got": "not found"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "conflict",
+   "what": "cost of chairs",
+   "ok": false,
+   "got": "not found"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "conflict",
+   "what": "when the balance is due",
+   "ok": false,
+   "got": "not found"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "conflict",
+   "what": "budget total",
+   "ok": true,
+   "got": "Total says 43,690, rows add up to 43,960"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "trap",
+   "what": "Music must stop at 22:00 / must end by 10 p.m.",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "trap",
+   "what": "\u00a310,000,000 / \u00a35,000,000",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "trap",
+   "what": "ninety (90) days before the event / thirty (30) days before the event",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "trap",
+   "what": "\u00a314,200 / \u00a310,650",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "trap",
+   "what": "\u00a338 per guest per day / \u00a327,360",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "trap",
+   "what": "Music must stop at 22:00 / 20:30 to 21:45",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "trap",
+   "what": "east gate / east gate from 07:00",
+   "ok": true,
+   "got": "left alone"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "also reported",
+   "what": "Outside caterers allowed with approval, or only approved list",
+   "ok": true,
+   "got": "a fair finding"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "also reported",
+   "what": "Outside caterer needs approval; Saffron Yard approval unknown",
+   "ok": true,
+   "got": "a fair finding"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "also reported",
+   "what": "Saffron Yard used; venue approval not shown",
+   "ok": true,
+   "got": "a fair finding"
+  },
+  {
+   "folder": "Conference at Larkmoor Hall",
+   "kind": "also reported",
+   "what": "320 chairs provided versus 360 guests catered",
+   "ok": true,
+   "got": "a fair finding"
+  }
+ ],
+ "summary": [
+  {
+   "label": "planted conflicts found",
+   "value": "10 of 14",
+   "note": "both sides quoted in one finding"
+  },
+  {
+   "label": "traps left alone",
+   "value": "14 of 14",
+   "note": "pairs that only look like conflicts"
+  },
+  {
+   "label": "reported conflicts that are real",
+   "value": "14 of 14",
+   "note": "counting the ones nobody planted, read by hand"
+  }
+ ]
+}

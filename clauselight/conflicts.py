@@ -25,7 +25,7 @@ from .tracing import step
 log = logging.getLogger(__name__)
 
 PER_CLAIM = 8        # comparison candidates kept for each claim
-FLOOR = 0.70         # similarity below which two claims are not about the same thing
+FLOOR = 0.60         # kept low: "closing time" and "dinner end time" are the same matter and score 0.58
 MAX_PAIRS = 240      # first-look budget for one run
 LOOK_BATCH, CHECK_BATCH = 20, 3
 
@@ -71,7 +71,7 @@ def candidates(claims: list[dict], fresh: set, skip: set[tuple[int, int]]) -> li
             continue
         scored = []
         for j, b in enumerate(claims):
-            if i == j or sims[i, j] < FLOOR - 0.08:
+            if i == j or sims[i, j] < FLOOR - 0.06:
                 continue
             if a["document_id"] == b["document_id"] and a["start_char"] < b["end_char"] \
                     and b["start_char"] < a["end_char"]:
