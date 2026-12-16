@@ -493,7 +493,8 @@ def repeats(workspace_id, sources: list[dict], topic: str) -> bool:
     """
     known: dict = defaultdict(list)
     for r in db.rows("select finding_id, document_id, start_char, end_char, topic from finding_sources join findings on findings.id = "
-                     "finding_id where workspace_id = %s and verification in ('verified', 'uncertain')", workspace_id):
+                     "finding_id where workspace_id = %s and (verification in ('verified', 'uncertain') or verification = 'computed' "
+                     "and category = 'numerical discrepancy')", workspace_id):
         known[r["finding_id"]].append(r)
     places = [(s["claim"]["document_id"], s["start"], s["end"]) for s in sources]
     several = len({p[0] for p in places}) > 1
