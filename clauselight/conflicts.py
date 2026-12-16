@@ -19,6 +19,7 @@ import numpy as np
 from psycopg.types.json import Jsonb
 
 from . import db, llm, models, structure, values, verify
+from .retrieval import tokens
 from .search import load, plain
 from .tracing import step
 
@@ -485,21 +486,22 @@ def attach(workspace_id, groups: list[list[dict]], claims: dict[int, dict]):
 NEIGHBOUR = 160      # characters; about one sentence
 
 
-def repeats(workspace_id, sources: list[dict], topic: str) -> bool:
+def repeats(workspace_id, sources: list[dict], title: str) -> bool:
     """True when an existing finding already sets two of these passages against each other.
 
-    On the same topic, the sentence next door counts as the same passage: "belongs to the Client" and "assigns
-    all rights to the Client" are one rule.
+    When the findings also read alike, the sentence next door counts as the same passage: "belongs to the Client"
+    and "assigns all rights to the Client" are one rule. Being neighbours is not enough. A storage rule and a
+    breach notice often stand side by side in both documents, and are two conflicts.
     """
     known: dict = defaultdict(list)
-    for r in db.rows("select finding_id, document_id, start_char, end_char, topic from finding_sources join findings on findings.id = "
+    for r in db.rows("select finding_id, document_id, start_char, end_char, title from finding_sources join findings on findings.id = "
                      "finding_id where workspace_id = %s and (verification in ('verified', 'uncertain') or verification = 'computed' "
                      "and category = 'numerical discrepancy')", workspace_id):
         known[r["finding_id"]].append(r)
     places = [(s["claim"]["document_id"], s["start"], s["end"]) for s in sources]
     several = len({p[0] for p in places}) > 1
     for have in known.values():
-        slack = NEIGHBOUR if have[0]["topic"] == topic else 0
+        slack = NEIGHBOUR if len(set(tokens(title)) & set(tokens(have[0]["title"]))) >= 2 else 0
         met = {d if several else (d, a) for d, a, b in places
                if any(d == r["document_id"] and a < r["end_char"] + slack and b > r["start_char"] - slack for r in have)}
         if len(met) >= 2:
@@ -517,7 +519,7 @@ def save(workspace_id, g: list[dict], v: dict, old) -> bool:
                    "where id = %s", Jsonb({**verified, "why": v["explanation"]}), old)
             log_action(workspace_id, old, "new evidence explains the difference", {"why": v["explanation"]})
         return False
-    if not old and repeats(workspace_id, v["sources"], g[0]["topic"]):
+    if not old and repeats(workspace_id, v["sources"], v["title"]):
         return False
     state = "verified" if v["verdict"] == "confirmed" else "uncertain"
     fields = (v["category"], v["severity"], g[0]["topic"], g[0]["attribute"], v["title"][:140],

@@ -176,3 +176,17 @@ def test_a_file_inside_another_is_not_a_version_of_it():
     (p,) = structure.copies([doc(1, LONG), doc(2, LONG + "Further pages follow here with quite different words about parking, "
                                                         "keys, cleaning, lifts, bins, post, visitors and fire drills. " * 1)])
     assert p["inside"] is None or p["inside"][0]["id"] == 1
+
+
+def test_neighbouring_rules_are_separate_findings(monkeypatch):
+    known = [{"finding_id": 1, "title": "Client data in US only or US and Ireland", "document_id": d, "start_char": a, "end_char": a + 50}
+             for d, a in (("a", 1000), ("b", 500))]
+    monkeypatch.setattr(conflicts.db, "rows", lambda *_: known)
+
+    def at(a, b):
+        return [{"claim": {"document_id": d}, "start": s, "end": s + 40} for d, s in (("a", a), ("b", b))]
+
+    assert not conflicts.repeats(1, at(930, 560), "Breach notice in 72 hours or 5 business days")
+    assert conflicts.repeats(1, at(930, 560), "Client data stored in US or also in Ireland")
+    assert conflicts.repeats(1, at(1010, 510), "Anything that quotes the same words")
+    assert not conflicts.repeats(1, at(1010, 5000), "Client data stored in US or also in Ireland")
