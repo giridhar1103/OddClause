@@ -10,13 +10,13 @@
   color-scheme: light;
 }
 :root[data-theme="dark"] {
-  --paper: #17191e; --desk: #101216; --well: #0b0c0f; --line: #2c3038; --edge: #525966; --ink: #eceef2; --body: #c5cad3; --soft: var(--edge);
+  --paper: #17191e; --desk: #101216; --well: #0b0c0f; --line: #2c3038; --edge: #525966; --ink: #eceef2; --body: #c5cad3; --soft: #a3abb8;
   --hover: #23262d; --mark: #ffe14d; --mark-soft: #4a4210; --on-ink: #15171c;
-  --blue: #7fb2ff; --green: #6fd3a0; --red: #ff9c91; --amber: #ffc27a; --purple: #c5a9ff; --gray: var(--edge);
+  --blue: #7fb2ff; --green: #6fd3a0; --red: #ff9c91; --amber: #ffc27a; --purple: #c5a9ff; --gray: #a3abb8;
   --blue-bg: #1b3152; --green-bg: #153626; --red-bg: #4a1f1b; --amber-bg: #42300f; --purple-bg: #33244f; --gray-bg: #2a2e36;
   color-scheme: dark;
 }
-:root[data-theme="dark"] mark { color: #15171c; }
+:root[data-theme="dark"] mark:not([data-mark]) { color: #15171c; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--desk); color: var(--ink); font: 400 16px/1.5 var(--ui); }

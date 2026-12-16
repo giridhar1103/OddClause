@@ -37,6 +37,11 @@ def test_text_boxes_and_furniture(tmp_path):
     assert y0 < 132 / 792 < y1 + 0.01
 
 
+def test_page_numbers_go_even_from_two_pages(tmp_path):
+    text = pdf.parse(make(tmp_path / "two.pdf", 2)).text
+    assert "Page 1" not in text and "Page 2" not in text and text.count("Notice.") == 2
+
+
 def test_friendly_errors(tmp_path):
     bad = tmp_path / "bad.pdf"
     bad.write_bytes(b"%PDF-1.7 nonsense")

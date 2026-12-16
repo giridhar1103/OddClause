@@ -169,12 +169,15 @@ def _ocr(image) -> list[_Raw]:
 
 def _furniture(pages: list[list[_Raw]]) -> set[str]:
     """Headers, footers and page numbers: edge lines that repeat with only digits changing."""
-    if len(pages) < 3:
+    if len(pages) < 2:
         return set()
     seen: Counter[str] = Counter()
     for lines in pages:
         edge = lines[:2] + lines[-3:]
         seen.update({_shape(x.text) for x in edge})
+    if len(pages) == 2:
+        # Two pages are little to go on, so a line must repeat and carry a number, as "Page 1 of 2" does.
+        return {s for s, n in seen.items() if n == 2 and "#" in s}
     return {s for s, n in seen.items() if n >= max(3, 0.4 * len(pages))}
 
 
