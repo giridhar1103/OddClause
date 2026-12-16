@@ -32,8 +32,9 @@ def app(tmp_path_factory):
         object.__setattr__(config.settings, name, value)
     with psycopg.connect(URL, autocommit=True) as c:
         c.execute("create extension if not exists vector")
-        c.execute("drop table if exists documents, pages, chunks, terms, answers, library, usage "
-                  "cascade")
+        # A fresh start, in a database that exists only for tests.
+        for (name,) in c.execute("select tablename from pg_tables where schemaname = 'public'").fetchall():
+            c.execute(f'drop table "{name}" cascade')
     db.pool.cache_clear()
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(models, "embedder", FakeModel)
@@ -52,58 +53,162 @@ def clients(app):
     return TestClient(app), TestClient(app)
 
 
-def upload(client, path):
+def new_set(client, *files):
+    ws = client.post("/api/workspaces", json={"name": "Deal"}).json()["id"]
+    return ws, [upload(client, ws, f).json()["id"] for f in files]
+
+
+def upload(client, ws, path):
     with open(path, "rb") as f:
-        return client.post("/api/documents", files={"file": ("a.pdf", f, "application/pdf")})
+        return client.post(f"/api/workspaces/{ws}/documents", files={"file": (path.name, f, "application/pdf")})
 
 
-def wait(client, doc_id):
-    for _ in range(100):
-        d = client.get(f"/api/documents/{doc_id}").json()
-        if d["status"] in ("ready", "failed"):
-            return d
+def wait(client, ws):
+    """Until everything that needs no model is finished."""
+    for _ in range(150):
+        w = client.get(f"/api/workspaces/{ws}").json()
+        if all(d["status"] in ("ready", "failed") for d in w["documents"]):
+            return w
         time.sleep(0.1)
     raise AssertionError("never finished")
 
 
-def test_upload_is_private_limited_and_deletable(clients, tmp_path):
-    from tests.test_pdf import make
+def finding(ws, docs, title="30 or 45 days"):
+    from clauselight import db
+    f = db.row("insert into findings (workspace_id, category, title, verification) values (%s, 'direct contradiction', %s, "
+               "'verified') returning id", ws, title)["id"]
+    for i, d in enumerate(docs):
+        db.run("insert into finding_sources values (%s, %s, %s, null, %s, 'conflicting', 5, 40)", f, i, d, f"side {i}")
+    return str(f)
+
+
+@pytest.fixture
+def files(tmp_path):
+    from tests.test_pdf import LINES, make
+    return (make(tmp_path / "Agreement.pdf"), make(tmp_path / "Order.pdf", 3, [line.replace("two", "three") for line in LINES]))
+
+
+def test_a_set_is_private(clients, files):
     mine, other = clients
-    pdf = make(tmp_path / "a.pdf")
-    doc_id = upload(mine, pdf).json()["id"]
-    assert wait(mine, doc_id)["status"] == "ready"
-    assert mine.get(f"/api/documents/{doc_id}/pages/1.webp").status_code == 200
-
-    # Another visitor can neither see, search, nor delete it.
-    assert other.get(f"/api/documents/{doc_id}").status_code == 404
-    assert other.get(f"/api/documents/{doc_id}/pages/1.webp").status_code == 404
-    assert other.post(f"/api/documents/{doc_id}/questions",
-                      json={"question": "What is this?"}).status_code == 404
-    other.post(f"/api/documents/{doc_id}/delete")
-    assert mine.get(f"/api/documents/{doc_id}").status_code == 200
-
-    assert mine.post(f"/api/documents/{doc_id}/delete").status_code == 204
-    assert mine.get(f"/api/documents/{doc_id}").status_code == 404
-
-    assert [upload(mine, pdf).status_code for _ in range(3)] == [201, 201, 429]
+    ws, (doc, _) = new_set(mine, *files)
+    assert len(wait(mine, ws)["documents"]) == 2
+    f = finding(ws, [doc])
+    reads = [f"workspaces/{ws}", f"documents/{doc}", f"documents/{doc}/pages/1", f"documents/{doc}/pages/1/image.webp",
+             f"documents/{doc}/find?q=notice", f"findings/{f}", f"workspaces/{ws}/report.html", f"workspaces/{ws}/findings.csv",
+             f"workspaces/{ws}/timeline", f"workspaces/{ws}/entities", f"workspaces/{ws}/cleared", f"workspaces/{ws}/history",
+             f"documents/{doc}/compare/{doc}"]
+    assert {r: mine.get(f"/api/{r}").status_code for r in reads} == dict.fromkeys(reads, 200)
+    assert {r: other.get(f"/api/{r}").status_code for r in reads} == dict.fromkeys(reads, 404)
+    changes = {f"workspaces/{ws}/questions": {"question": "What is this?"}, f"workspaces/{ws}/disagree": {"text": "two years"},
+               f"workspaces/{ws}/verify": {"text": "It lasts two years."}, f"workspaces/{ws}/delete": {}, f"workspaces/{ws}/copy": {},
+               f"documents/{doc}/delete": {}, f"documents/{doc}/authority": {"value": True}, f"findings/{f}/review": {"action": "dismiss"},
+               f"documents/{doc}/region": {"page": 1, "rect": [0, 0, 1, 1], "action": "text"}, f"workspaces/{ws}/rename": {"name": "x"}}
+    assert {r: other.post(f"/api/{r}", json=b).status_code for r, b in changes.items()} == dict.fromkeys(changes, 404)
+    assert len(wait(mine, ws)["documents"]) == 2
 
 
-def test_rejects_files_that_are_not_pdfs(clients):
-    r = clients[0].post("/api/documents", files={"file": ("a.pdf", b"hello", "application/pdf")})
-    assert r.status_code == 415
-
-
-def test_expired_contracts_are_purged(clients, tmp_path):
+def test_a_sample_can_be_read_and_copied_but_not_changed(clients, files):
     from clauselight import db, ingest
-    from tests.test_pdf import make
+    mine, other = clients
+    ws, (a, b) = new_set(mine, *files)
+    wait(mine, ws)
+    f = finding(ws, [a, b])
+    db.run("update workspaces set owner = 'sample', is_sample = true where id = %s", ws)
+    assert other.get(f"/api/findings/{f}").status_code == 200
+    for path, body in ((f"findings/{f}/review", {"action": "dismiss"}), (f"workspaces/{ws}/delete", {}), (f"documents/{a}/delete", {})):
+        assert other.post(f"/api/{path}", json=body).status_code == 403
+
+    copy = other.post(f"/api/workspaces/{ws}/copy", json={}).json()["id"]
+    w = other.get(f"/api/workspaces/{copy}").json()
+    assert w["mine"] and len(w["documents"]) == 2 and w["findings"][0]["title"] == "30 or 45 days"
+    new = {d["id"] for d in w["documents"]}
+    assert new.isdisjoint({a, b}) and {q["document"] for q in w["findings"][0]["sources"]} == new
+    assert other.post(f"/api/findings/{w['findings'][0]['id']}/review", json={"action": "dismiss"}).json()["review"] == "dismissed"
+    assert other.get(f"/api/findings/{f}").json()["review"] == "open"
+    # Deleting the copy leaves the sample's files alone.
+    other.post(f"/api/workspaces/{copy}/delete")
+    assert ingest.file_of(a).exists()
+
+
+def test_decisions_can_be_undone_and_redone(clients, files):
     mine, _ = clients
-    doc_id = upload(mine, make(tmp_path / "a.pdf")).json()["id"]
-    wait(mine, doc_id)
-    db.run("update documents set expires_at = now() - interval '1 minute' where id = %s", doc_id)
+    ws, docs = new_set(mine, *files)
+    wait(mine, ws)
+    f = finding(ws, docs)
+    state = lambda: mine.get(f"/api/findings/{f}").json()["review"]  # noqa: E731
+    mine.post(f"/api/findings/{f}/review", json={"action": "confirm"})
+    mine.post(f"/api/findings/{f}/review", json={"action": "outdated", "note": "see amendment"})
+    assert state() == "outdated"
+    mine.post(f"/api/workspaces/{ws}/undo")
+    assert state() == "confirmed"
+    mine.post(f"/api/workspaces/{ws}/undo")
+    assert state() == "open"
+    mine.post(f"/api/workspaces/{ws}/undo?redo=true")
+    assert state() == "confirmed"
+    assert len(mine.get(f"/api/findings/{f}").json()["history"]) == 2
+
+
+def test_deleting_a_document_removes_what_depended_on_it(clients, files):
+    from psycopg.types.json import Jsonb
+
+    from clauselight import db, ingest
+    mine, _ = clients
+    ws, (a, b) = new_set(mine, *files)
+    wait(mine, ws)
+    finding(ws, [a, b])
+    quote = {"document": b, "start": 5, "end": 40, "page": 1, "boxes": []}
+    for doc in (a, b):
+        db.run("insert into answers (workspace_id, owner, question, status, body) values (%s, (select owner from workspaces where id = %s), "
+               "'q', 'done', %s)", ws, ws, Jsonb({"points": [{"text": "t", "quotes": [{**quote, "document": doc}]}]}))
+    mine.get(f"/api/documents/{b}/pages/1/image.webp")
+    without = mine.post(f"/api/workspaces/{ws}/without", json={"exclude": [b]}).json()
+    assert [f["title"] for f in without["gone"]] == ["30 or 45 days"] and len(without["answers"]) == 1
+
+    assert mine.post(f"/api/documents/{b}/delete").status_code == 204
+    w = mine.get(f"/api/workspaces/{ws}").json()
+    assert [d["id"] for d in w["documents"]] == [a] and len(w["answers"]) == 1
+    assert not [f for f in w["findings"] if f["title"] == "30 or 45 days"]
+    assert not ingest.file_of(b).exists() and not (ingest.settings.data / "pages" / b).exists()
+    assert mine.get(f"/api/documents/{b}").status_code == 404
+
+
+def test_limits_and_file_checks(clients, files):
+    mine, _ = clients
+    ws = mine.post("/api/workspaces", json={"name": "Deal"}).json()["id"]
+    r = mine.post(f"/api/workspaces/{ws}/documents", files={"file": ("a.pdf", b"hello", "application/pdf")})
+    assert r.status_code == 415
+    assert [upload(mine, ws, files[0]).status_code for _ in range(4)] == [201, 201, 201, 429]
+
+
+def test_expired_sets_are_purged(clients, files):
+    from clauselight import db, ingest
+    mine, _ = clients
+    ws, (doc, _) = new_set(mine, *files)
+    wait(mine, ws)
+    db.run("update workspaces set expires_at = now() - interval '1 minute' where id = %s", ws)
     ingest.purge()
-    assert mine.get(f"/api/documents/{doc_id}").status_code == 404
-    assert not ingest.file_of(doc_id).exists()
-    assert not db.rows("select 1 from chunks where document_id = %s", doc_id)
+    assert mine.get(f"/api/workspaces/{ws}").status_code == 404
+    assert not ingest.file_of(doc).exists()
+    assert not db.rows("select 1 from chunks where document_id = %s", doc)
+
+
+def test_text_and_tables_in_a_drawn_box(clients, files):
+    mine, _ = clients
+    ws, (doc, _) = new_set(mine, *files)
+    wait(mine, ws)
+    words = [w for line in mine.get(f"/api/documents/{doc}/pages/1").json()["lines"] for w in line]
+    w = next(w for w in words if w[6] == "sixty")
+    r = mine.post(f"/api/documents/{doc}/region", json={"page": 1, "rect": w[2:6], "action": "text"}).json()
+    assert r["text"] == "sixty" and r["span"]["start"] == w[0]
+    assert mine.post(f"/api/documents/{doc}/region", json={"page": 1, "rect": [0, 0, 0, 0], "action": "text"}).status_code == 422
+
+
+def test_spreadsheet_cells_cannot_run_formulas(clients, files):
+    mine, _ = clients
+    ws, docs = new_set(mine, *files)
+    wait(mine, ws)
+    finding(ws, docs, title='=HYPERLINK("http://evil")')
+    assert "'=HYPERLINK" in mine.get(f"/api/workspaces/{ws}/findings.csv").text
 
 
 def test_mcp_needs_a_valid_link(clients):
@@ -114,4 +219,4 @@ def test_mcp_needs_a_valid_link(clients):
     path = "/mcp/" + mine.post("/api/mcp-link").json()["url"].split("/mcp/")[1]
     r = mine.post(path, json=call, headers=head)
     assert r.status_code == 200
-    assert {t["name"] for t in r.json()["result"]["tools"]} >= {"search_contract", "key_terms"}
+    assert {t["name"] for t in r.json()["result"]["tools"]} >= {"search_documents", "list_conflicts"}
