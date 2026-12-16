@@ -72,3 +72,15 @@ def test_calculations_are_arithmetic_only():
     assert calculate("a + missing", {"a": "1"}) is None
     assert calculate("__import__('os')", {}) is None
     assert calculate("a / b", {"a": "1", "b": "0"}) is None
+
+
+def test_spreadsheet_keeps_numbers_and_disarms_formulas():
+    import io
+
+    from openpyxl import load_workbook
+
+    from clauselight.probe import markdown, spreadsheet
+    rows = [["Item", "Fee"], ["=cmd()", "$1,200.50"], ["", "n/a"]]
+    cells = [[c.value for c in r] for r in load_workbook(io.BytesIO(spreadsheet(rows))).active.rows]
+    assert cells == [["Item", "Fee"], ["'=cmd()", 1200.5], [None, "n/a"]]
+    assert markdown([["a|b"], ["c"]]).splitlines()[0] == "| a\\|b |"

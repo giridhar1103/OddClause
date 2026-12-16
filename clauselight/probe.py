@@ -221,7 +221,7 @@ def spreadsheet(rows: list[list[str]]) -> bytes:
             # Only a cell that is nothing but a number becomes one. Text that looks like a formula stays text.
             plain_number = len(q) == 1 and q[0].kind in ("money", "number") and len(text) <= len(q[0].raw) + 1
             cell = sheet.cell(r, c)
-            cell.value = float(q[0].value) if plain_number else ("'" + text if text[:1] in "=+-@" else text)
+            cell.value = float(q[0].value) if plain_number else ("'" + text if text.startswith(("=", "+", "-", "@")) else text or None)
             if plain_number and q[0].kind == "money":
                 cell.number_format = "#,##0.00"
             if r == 1:

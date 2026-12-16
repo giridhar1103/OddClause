@@ -14,7 +14,7 @@ from .pdf import crop
 CSS = """body{font:15px/1.55 Georgia,serif;color:#15171c;max-width:760px;margin:40px auto;padding:0 20px}
 h1,h2,h3,table,small,.tag{font-family:system-ui,sans-serif}h1{font-size:26px;margin:0}h2{font-size:18px;margin:34px 0 6px}
 h3{font-size:14px;margin:16px 0 4px}small,.tag{color:#5a606c;font-size:13px}section{break-inside:avoid;border-top:1px solid #d5d8de}
-img{width:100%;border:1px solid #d5d8de;margin:4px 0}mark{background:#cfe2ff}table{border-collapse:collapse;width:100%;font-size:13px}
+img{display:block;width:100%;box-sizing:border-box;border:1px solid #d5d8de;margin:4px 0}mark{background:#cfe2ff}table{border-collapse:collapse;width:100%;font-size:13px}
 td,th{text-align:left;border-bottom:1px solid #e4e6ea;padding:5px 8px 5px 0;vertical-align:top}@media print{body{margin:0}}"""
 
 
@@ -25,11 +25,11 @@ def picture(q: dict) -> str:
     page, rects = q["boxes"][0]["page"], q["boxes"][0]["rects"]
     top, bottom = max(0, min(r[1] for r in rects) - .025), min(1, max(r[3] for r in rects) + .025)
     try:
-        data = crop(ingest.file_of(q["document"]), page, [0.06, top, 0.94, bottom], 1000)
+        data = crop(ingest.file_of(q["document"]), page, [0.02, top, 0.98, bottom], 1000)
     except Exception:  # noqa: BLE001  (a report without one picture is better than no report)
         return ""
     marks = "".join(
-        f'<rect x="{(r[0] - .06) / .88 * 100:.2f}%" y="{(r[1] - top) / (bottom - top) * 100:.2f}%" width="{(r[2] - r[0]) / .88 * 100:.2f}%" '
+        f'<rect x="{(r[0] - .02) / .96 * 100:.2f}%" y="{(r[1] - top) / (bottom - top) * 100:.2f}%" width="{(r[2] - r[0]) / .96 * 100:.2f}%" '
         f'height="{(r[3] - r[1]) / (bottom - top) * 100:.2f}%" fill="#3b82f6" fill-opacity=".22"/>' for r in rects)
     return ('<div style="position:relative"><img alt="" src="data:image/png;base64,' + base64.b64encode(data).decode()
             + f'"><svg style="position:absolute;inset:4px 0;width:100%;height:calc(100% - 8px)">{marks}</svg></div>')
@@ -38,7 +38,7 @@ def picture(q: dict) -> str:
 def html(ws: dict, docs: list[dict], pictures: bool = True) -> str:
     found = workspace.findings(ws["id"])
     out = [f"<!doctype html><html lang=en><meta charset=utf-8><title>{escape(ws['name'])}: findings</title><style>{CSS}</style>",
-           f"<h1>{escape(ws['name'])}</h1><p><small>Made on {datetime.now(UTC):%B %-d, %Y}. {len(docs)} documents, {len(found)} findings. "
+           f"<h1>{escape(ws['name'])}</h1><p><small>Made on {datetime.now(UTC):%B %-d, %Y}. {len(docs)} document{'s' * (len(docs) != 1)}, {len(found)} finding{'s' * (len(found) != 1)}. "
            "This report explains what the documents say. It is not legal advice.</small></p>",
            "<table><tr><th>Document<th>Type<th>Dated<th>Pages</tr>"]
     out += [f"<tr><td>{escape(d['filename'])}<td>{escape(d['kind'])}<td>{d['dated'] or ''}<td>{d['page_count']}</tr>" for d in docs]
