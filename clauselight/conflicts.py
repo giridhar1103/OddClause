@@ -73,6 +73,9 @@ def candidates(claims: list[dict], fresh: set, skip: set[tuple[int, int]]) -> li
         for j, b in enumerate(claims):
             if i == j or sims[i, j] < FLOOR - 0.06:
                 continue
+            # Rules on which document prevails are used to judge conflicts. They aren't conflicts themselves.
+            if a["topic"] == b["topic"] == "precedence":
+                continue
             if a["document_id"] == b["document_id"] and a["start_char"] < b["end_char"] \
                     and b["start_char"] < a["end_char"]:
                 continue
@@ -579,7 +582,7 @@ def computed(workspace_id, docs: list[dict]) -> set:
         d = m["document"]
         made.append(("missing information", "major", f"attachment:{d['id']}:{m['name']}",
                      f"{m['name']} is mentioned but not included",
-                     f"{d['title']} refers to {m['name']} {m['count']} time{'s' * (m['count'] > 1)}, and none of "
+                     f"{d['title']} refers to {m['name']}{'' if m['count'] == 1 else f' {m["count"]} times'}, and none of "
                      "the documents here contains it.", {},
                      [(d, s, e, f"refers to {m['name']}", "context") for s, e in m["spans"]]))
     for m in structure.missing_parents(docs):

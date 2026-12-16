@@ -152,8 +152,14 @@ def copy(workspace_id, owner: str, hours: int):
         ents = clone("entities", "workspace_id = %s", (workspace_id,), ws)
         claims = clone("claims", "workspace_id = %s", (workspace_id,), {**ws, **doc, "entity_id": lambda v: ents.get(v)})
         clone("compared", "a = any(%s)", (list(claims),), {"a": claims.get, "b": claims.get}, key=None)
+        def rename(key: str) -> str:
+            # Findings made by code are recognised by the documents in their key.
+            for old, fresh in docs.items():
+                key = key.replace(str(old), str(fresh))
+            return key
+
         found = clone("findings", "workspace_id = %s", (workspace_id,), {
-            **ws, "verified": lambda v: {**v, "controls": str(next((n for o, n in docs.items() if str(o) == v.get("controls")), ""))}})
+            **ws, "attribute": rename, "verified": lambda v: {**v, "controls": str(next((n for o, n in docs.items() if str(o) == v.get("controls")), ""))}})
         clone("finding_sources", "finding_id = any(%s)", (list(found),), {
             **doc, "finding_id": found.get, "claim_id": lambda v: claims.get(v)}, key=None)
         for old, fresh in docs.items():

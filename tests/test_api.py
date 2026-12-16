@@ -122,6 +122,8 @@ def test_a_sample_can_be_read_and_copied_but_not_changed(clients, files):
     w = other.get(f"/api/workspaces/{copy}").json()
     assert w["mine"] and len(w["documents"]) == 2 and w["findings"][0]["title"] == "30 or 45 days"
     new = {d["id"] for d in w["documents"]}
+    keys = [r["attribute"] for r in db.rows("select attribute from findings where workspace_id = %s", copy)]
+    assert not any(a in k or b in k for k in keys)
     assert new.isdisjoint({a, b}) and {q["document"] for q in w["findings"][0]["sources"]} == new
     assert other.post(f"/api/findings/{w['findings'][0]['id']}/review", json={"action": "dismiss"}).json()["review"] == "dismissed"
     assert other.get(f"/api/findings/{f}").json()["review"] == "open"
