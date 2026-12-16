@@ -214,7 +214,8 @@ class Answerer:
                         bad.append(f"Point {n}: {', '.join(loose)} does not appear in the passages it cites. "
                                    "If it is the result of a sum, use calculation and write {result}.")
                 if sum_:
-                    text = re.sub(r"[$€£]?\{result\}( (US )?dollars| USD)?", lambda _: sum_["shown"], text)
+                    text = re.sub(r"[$€£]?\{result\}( (US )?dollars| USD)?",
+                                  sum_["shown"].replace("\\", ""), text)
                 problems += bad
                 points.append({"text": for_reader(text), "quotes": cites, "failed": bool(bad),
                                "support": "calculated" if sum_ else p["support"], "calculation": sum_})

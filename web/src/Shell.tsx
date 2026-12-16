@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { getMcpLink } from "./api";
+import { api } from "./api";
 
 export function Logo() {
   return (
@@ -34,7 +34,7 @@ function Connect({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState("");
   useEffect(() => {
     ref.current?.showModal();
-    getMcpLink()
+    api.mcp()
       .then((r) => setUrl(r.url))
       .catch((e: Error) => setNote(e.message));
   }, []);

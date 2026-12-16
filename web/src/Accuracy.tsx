@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { type Evals, getEvals, type RetrievalRow } from "./api";
+import { api, type Evals, type RetrievalRow } from "./api";
 import { Bar } from "./Home";
 import { Footer, Header } from "./Shell";
 
@@ -22,7 +22,7 @@ export function Accuracy() {
   const [scope, setScope] = useState<"contract" | "corpus">("contract");
   const [error, setError] = useState("");
   useEffect(() => {
-    getEvals()
+    api.evals()
       .then(setData)
       .catch((e: Error) => setError(e.message));
   }, []);

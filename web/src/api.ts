@@ -1,115 +1,215 @@
 export type Rect = [number, number, number, number];
+export type Stance = "conflicting" | "superseded" | "supporting" | "prevailing" | "context";
 export interface Quote {
+  document: string;
   start: number;
   end: number;
   page: number | null;
+  boxes: { page: number; rects: Rect[] }[];
   text?: string;
   where?: string;
-  passage?: number;
-  boxes: { page: number; rects: Rect[] }[];
+  title?: string;
+  cell?: { row: string; col: string; box: Rect; page: number; labels: Rect[] };
+}
+export interface Source extends Quote {
+  text: string;
+  side: string;
+  stance: Stance;
+  title: string;
+  filename: string;
+  kind: string;
+  dated: string | null;
+  authoritative: boolean;
+  before: string;
+  after: string;
+  claim?: Record<
+    | "subject" | "attribute" | "value_text" | "modality" | "conditions" | "exceptions"
+    | "effective_from" | "effective_until" | "statement", string | null>;
+}
+export interface Finding {
+  id: string;
+  category: string;
+  severity: "critical" | "major" | "minor";
+  topic: string;
+  attribute: string;
+  title: string;
+  explanation: string;
+  verified: {
+    agree?: string; differ?: string; scope?: string; settle?: string; controls?: string; basis?: string;
+    recomputed?: string; formula?: string; result?: string; stated?: string;
+  };
+  verification: "verified" | "uncertain" | "computed";
+  review: "open" | "confirmed" | "exception" | "outdated" | "extraction error" | "dismissed";
+  note: string;
+  assignee: string;
+  reopened: string;
+  sources: Source[];
+  documents: number;
+}
+export interface FindingDetail extends Finding {
+  related: { id: string; title: string; category: string }[];
+  answers: { id: string; question: string; after: boolean }[];
+  history: { id: number; action: string; detail: { after?: { note: string } }; undone: boolean; created_at: string }[];
 }
 export interface Passage {
-  id: number;
-  where: string;
-  page: number;
-  start: number;
-  end: number;
-  text: string;
-  keyword_rank: number | null;
-  vector_rank: number | null;
-  score: number | null;
+  id: number; document: string; title: string; where: string; page: number; start: number; end: number; text: string;
+  keyword_rank: number | null; vector_rank: number | null; score: number | null;
 }
-export interface Term {
-  key: string;
-  name: string;
-  found: boolean;
-  unverified?: boolean;
-  summary?: string;
-  one_sided?: boolean;
-  quotes?: Quote[];
-  compare?: {
-    share?: number | null;
-    percentile?: number;
-    unusual?: boolean;
-    similar?: { contract: string; text: string; similarity: number }[];
-  };
+export interface Point {
+  text: string;
+  quotes: Quote[];
+  support: "direct" | "inferred" | "calculated";
+  calculation: { formula: string; shown: string; inputs: { name: string; value: string; raw: string; quote: Quote }[] } | null;
+  disputed: string[];
 }
 export interface Answer {
   id: string;
   question: string;
   status: "answered" | "not_in_contract" | "off_topic" | "unverified";
-  points: { text: string; quotes: Quote[] }[];
+  points: Point[];
+  conflicts: { id: string; title: string }[];
   removed: number;
+  lead_removed: boolean;
   passages: Passage[];
   searches: string[];
-  trace: { step: string; ms: number; [k: string]: unknown }[];
+  trace: { step: string; ms: number }[];
   model: string;
   tokens: [number, number];
-  cached?: boolean;
+  pinned: boolean;
+  older: boolean;
+  impact: { id: string; title: string }[];
 }
-export interface Card {
-  id: string;
-  filename: string;
-  title: string;
-  kind: string;
-  overview: string;
-  status: "queued" | "working" | "ready" | "failed";
-  stage: string;
-  progress: number;
-  error: string | null;
-  page_count: number;
-  ocr_pages: number;
-  chunk_count: number;
-  timings: Record<string, number>;
-  terms_status: "waiting" | "working" | "ready" | "failed";
-  is_sample: boolean;
-  expires_at: string | null;
+export interface Doc {
+  id: string; workspace_id: string; filename: string; title: string; kind: string; overview: string;
+  status: "queued" | "working" | "ready" | "failed"; stage: string; progress: number; error: string | null;
+  page_count: number; ocr_pages: number; chunk_count: number; claims: number;
+  facts_status: "waiting" | "working" | "ready" | "failed"; terms_status: "waiting" | "working" | "ready" | "failed";
+  dated: string | null; effective_from: string | null; effective_until: string | null; authoritative: boolean;
+  profile: { state?: string; changes?: string; precedence?: string; unplaced_claims?: number };
 }
-export interface Contract extends Card {
-  pages: { number: number; width: number; height: number; ocr: boolean }[];
+export interface Term {
+  key: string; name: string; found: boolean; unverified?: boolean; summary?: string; one_sided?: boolean; quotes?: Quote[];
+  compare?: { share?: number | null; unusual?: boolean; similar?: { contract: string; text: string }[] };
+}
+export interface DocDetail extends Doc {
+  pages: { number: number; width: number; height: number; ocr: boolean; error: string | null }[];
   terms: Term[];
-  answers: Answer[];
+  outline: { title: string; start: number; page: number }[];
+}
+export interface Space {
+  id: string; name: string; note: string; is_sample: boolean; mine: boolean;
+  analysis: "idle" | "working" | "ready" | "failed"; analysis_note: string; expires_at: string | null;
+  documents: Doc[]; findings: Finding[]; answers: Answer[]; busy: number; can_undo: boolean; can_redo: boolean;
+}
+export interface SpaceCard {
+  id: string; name: string; note: string; is_sample: boolean; documents: number; pages: number; open: number;
+  cover: string | null; expires_at: string | null; analysis: string;
 }
 export interface Info {
-  model: string;
-  max_mb: number;
-  max_pages: number;
-  retention_hours: number;
-  questions_left: number;
+  model: string; max_mb: number; max_pages: number; max_documents: number; retention_hours: number; questions_left: number;
+}
+export type Word = [number, number, number, number, number, number, string];
+export interface Probe {
+  text: string; summary: string; read: number;
+  items: (Quote & { relation: "disagrees" | "changes" | "agrees" | "different scope"; why: string; title: string; dated: string })[];
+}
+export interface Checked {
+  statements: {
+    text: string; verdict: "supported" | "partly supported" | "contradicted" | "unknown"; why: string; better: string; quotes: Quote[];
+  }[];
+}
+export interface TimelineData {
+  documents: {
+    id: string; title: string; kind: string; dated: string | null; effective_from: string | null; effective_until: string | null;
+    state: string | null; changes: string | null; authoritative: boolean;
+  }[];
+  tracks: {
+    id: string; title: string; attribute: string; category: string;
+    steps: { document: string; title: string; side: string; stance: Stance; from: string | null; until: string | null }[];
+  }[];
+}
+export interface Change { a: Quote; b: Quote }
+export interface RegionReply {
+  text?: string; reply?: string; rows?: string[][]; markdown?: string; from_picture?: boolean;
+  span?: { document: string; start: number; end: number } | null;
+  sums?: { column: string; stated: string; added: string; formula: string }[];
+  items?: (Quote & { title: string; text: string })[];
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
+async function call<T>(path: string, body?: unknown): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(`./api/${path}`, init);
+    r = await fetch(`./api/${path}`, body === undefined ? undefined : body instanceof FormData ? { method: "POST", body } : {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
   } catch {
     throw new Error("The server could not be reached. Check your connection and try again.");
   }
   if (!r.ok) {
-    const body = await r.json().catch(() => null);
-    throw new Error(
-      typeof body?.detail === "string" ? body.detail : "Something went wrong. Please try again.",
-    );
+    const d = await r.json().catch(() => null);
+    throw new Error(typeof d?.detail === "string" ? d.detail : "Something went wrong. Please try again.");
   }
   return r.status === 204 ? (undefined as T) : r.json();
 }
 
-export const getInfo = () => call<Info>("info");
-export const getDocuments = () => call<{ mine: Card[]; samples: Card[] }>("documents");
-export const getContract = (id: string) => call<Contract>(`documents/${id}`);
-export const removeContract = (id: string) => call<void>(`documents/${id}/delete`, { method: "POST" });
-export const getEvals = () => call<Evals>("evals");
-export const getMcpLink = () => call<{ url: string }>("mcp-link", { method: "POST" });
-export const pageUrl = (id: string, n: number, w = 1100) =>
-  `./api/documents/${id}/pages/${n}.webp?w=${w}`;
-
-export async function upload(file: File, info: Info | null): Promise<string> {
-  if (info && file.size > info.max_mb * 1024 * 1024)
-    throw new Error(`This file is over the ${info.max_mb} MB limit.`);
-  const body = new FormData();
-  body.append("file", file);
-  return (await call<{ id: string }>("documents", { method: "POST", body })).id;
+const seen = new Map<string, Promise<unknown>>();
+/** Page contents never change, so each is fetched once. */
+function once<T>(path: string): Promise<T> {
+  if (!seen.has(path)) {
+    const p = call<T>(path);
+    p.catch(() => seen.delete(path));
+    seen.set(path, p);
+  }
+  return seen.get(path) as Promise<T>;
 }
+
+export const api = {
+  info: () => call<Info>("info"),
+  spaces: () => call<{ mine: SpaceCard[]; samples: SpaceCard[] }>("workspaces"),
+  create: (name: string) => call<{ id: string }>("workspaces", { name }),
+  space: (id: string) => call<Space>(`workspaces/${id}`),
+  copy: (id: string) => call<{ id: string }>(`workspaces/${id}/copy`, {}),
+  rename: (id: string, name: string) => call<void>(`workspaces/${id}/rename`, { name }),
+  removeSpace: (id: string) => call<void>(`workspaces/${id}/delete`, {}),
+  upload(id: string, file: File, info: Info | null) {
+    if (info && file.size > info.max_mb * 1024 * 1024)
+      return Promise.reject(new Error(`${file.name} is over the ${info.max_mb} MB limit.`));
+    const body = new FormData();
+    body.append("file", file);
+    return call<{ id: string }>(`workspaces/${id}/documents`, body);
+  },
+  doc: (id: string) => call<DocDetail>(`documents/${id}`),
+  words: (id: string, page: number) => once<{ lines: Word[][]; cells: Rect[] }>(`documents/${id}/pages/${page}`),
+  removeDoc: (id: string) => call<void>(`documents/${id}/delete`, {}),
+  authority: (id: string, value: boolean) => call<void>(`documents/${id}/authority`, { value }),
+  find: (id: string, q: string) => call<Quote[]>(`documents/${id}/find?q=${encodeURIComponent(q)}`),
+  compare: (a: string, b: string) => call<{ likeness: number; changes: Change[] }>(`documents/${a}/compare/${b}`),
+  region: (id: string, body: { page: number; rect: Rect; action: string; language?: string }) =>
+    call<RegionReply>(`documents/${id}/region`, body),
+  finding: (id: string) => call<FindingDetail>(`findings/${id}`),
+  review: (id: string, action: string, note = "", assignee = "") =>
+    call<FindingDetail>(`findings/${id}/review`, { action, note, assignee }),
+  undo: (id: string, redo = false) => call<{ finding?: string }>(`workspaces/${id}/undo?redo=${redo}`, {}),
+  cleared: (id: string) =>
+    call<{ outcome: string; why: string; a: string; b: string; a_title: string; b_title: string }[]>(`workspaces/${id}/cleared`),
+  timeline: (id: string) => call<TimelineData>(`workspaces/${id}/timeline`),
+  without: (id: string, exclude: string[]) =>
+    call<{
+      gone: { id: string; title: string }[]; weaker: { id: string; title: string }[];
+      answers: { id: string; question: string; lost: number; points: number }[];
+    }>(`workspaces/${id}/without`, { exclude }),
+  entities: (id: string) =>
+    call<{ id: number; name: string; aliases: string[]; claims: number; documents: number }[]>(`workspaces/${id}/entities`),
+  merge: (id: string, keep: number, drop: number) => call<unknown>(`workspaces/${id}/entities/merge`, { keep, drop }),
+  split: (id: string, entity: number, alias: string) => call<unknown>(`workspaces/${id}/entities/split`, { entity, alias }),
+  disagree: (id: string, text: string, origin?: { document: string; start: number; end: number }) =>
+    call<Probe>(`workspaces/${id}/disagree`, { text, origin }),
+  verify: (id: string, text: string) => call<Checked>(`workspaces/${id}/verify`, { text }),
+  pin: (id: string, value: boolean) => call<void>(`answers/${id}/pin`, { value }),
+  evals: () => call<Evals>("evals"),
+  mcp: () => call<{ url: string }>("mcp-link", {}),
+  image: (id: string, page: number, w = 1100) => `./api/documents/${id}/pages/${page}/image.webp?w=${w}`,
+};
 
 export type AskEvent =
   | { kind: "step"; data: { name: string; passages?: number; queries?: string[] } }
@@ -118,23 +218,14 @@ export type AskEvent =
   | { kind: "failed"; data: { message: string } };
 
 export async function ask(
-  id: string,
-  question: string,
-  previous: string[],
-  onEvent: (e: AskEvent) => void,
+  id: string, question: string, previous: string[], scope: string[], onEvent: (e: AskEvent) => void,
 ): Promise<void> {
-  const r = await fetch(`./api/documents/${id}/questions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ question, previous }),
+  const r = await fetch(`./api/workspaces/${id}/questions`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, previous, scope }),
   });
   if (!r.ok || !r.body) {
-    const body = await r.json().catch(() => null);
-    throw new Error(
-      typeof body?.detail === "string"
-        ? body.detail
-        : "The question could not be sent. Please try again.",
-    );
+    const d = await r.json().catch(() => null);
+    throw new Error(typeof d?.detail === "string" ? d.detail : "The question could not be sent. Please try again.");
   }
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = "";
@@ -157,46 +248,25 @@ export async function ask(
   if (!finished) throw new Error("The connection dropped before the answer was ready.");
 }
 
-export interface EvalScores {
-  recall: number[];
-  precision: number[];
-}
+export interface EvalScores { recall: number[]; precision: number[] }
 export interface RetrievalRow {
-  chunking: string;
-  context: boolean;
-  tuned: boolean;
-  mode: string;
-  scope: "corpus" | "contract";
-  chunks: number;
-  mean_chars: number;
-  all: EvalScores;
-  cuad: EvalScores;
-  contractnli: EvalScores;
+  chunking: string; context: boolean; tuned: boolean; mode: string; scope: "corpus" | "contract"; chunks: number; mean_chars: number;
+  all: EvalScores; cuad: EvalScores; contractnli: EvalScores;
 }
 export interface Evals {
-  retrieval: {
-    ks: number[];
-    contracts: number;
-    questions: number;
-    run_at: string;
-    results: RetrievalRow[];
-  } | null;
+  retrieval: { ks: number[]; contracts: number; questions: number; run_at: string; results: RetrievalRow[] } | null;
   answers: {
-    questions: number;
-    run_at: string;
-    model: string;
-    review?: string[];
+    questions: number; run_at: string; model: string; review?: string[];
     summary: { label: string; value: string; note: string }[];
     rows: { contract: string; question: string; expected: string; got: string; ok: boolean }[];
   } | null;
   adapter: {
-    train_contracts: number;
-    train_questions: number;
-    rows: {
-      test: string;
-      questions: number;
-      before: Record<string, number[]>;
-      after: Record<string, number[]>;
-    }[];
+    train_contracts: number; train_questions: number;
+    rows: { test: string; questions: number; before: Record<string, number[]>; after: Record<string, number[]> }[];
+  } | null;
+  conflicts: {
+    folders: number; documents: number; run_at: string; review?: string[];
+    summary: { label: string; value: string; note: string }[];
+    rows: { folder: string; what: string; kind: string; ok: boolean; got: string }[];
   } | null;
 }
