@@ -20,6 +20,7 @@ export interface Source extends Quote {
   kind: string;
   dated: string | null;
   authoritative: boolean;
+  position: number;
   before: string;
   after: string;
   claim?: Record<

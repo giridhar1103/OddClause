@@ -5,8 +5,10 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Accuracy } from "./Accuracy";
 import { Home } from "./Home";
-import { Workspace } from "./Workspace";
+import { SpaceApp } from "./App";
 import "./styles.css";
+import "./app.css";
+import "./pages.css";
 
 // Hash routes keep the app working under any path prefix.
 function useRoute(): string[] {
@@ -24,8 +26,8 @@ function useRoute(): string[] {
 }
 
 function App() {
-  const [page, id] = useRoute();
-  if (page === "c" && id) return <Workspace key={id} id={id} />;
+  const [page, id, view, item] = useRoute();
+  if (page === "s" && id) return <SpaceApp key={id} id={id} view={view ?? ""} item={item ?? ""} />;
   if (page === "accuracy") return <Accuracy />;
   return <Home />;
 }
