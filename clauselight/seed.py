@@ -1,4 +1,4 @@
-"""Load the three sample contracts (public filings, from CUAD, CC BY 4.0).
+"""Load the sample sets: one written for this app, and public filings from CUAD (CC BY 4.0).
 
   python -m clauselight.seed
 """
@@ -7,36 +7,62 @@ from pathlib import Path
 
 from huggingface_hub import hf_hub_download
 
-from . import db, ingest, terms
+from . import db, folders, ingest
 
-ROOT = "CUAD_v1/full_contract_pdf/Part_II/Commercial Contracts (Part II-A)/"
-SAMPLES = [
-    "Service/PAXMEDICA,INC_07_02_2020-EX-10.12-Master Service Agreement.PDF",
-    "Hosting/BANGIINC_05_25_2005-EX-10-Premium Managed Hosting Agreement.PDF",
-    "Consulting Agreements/SLINGERBAGINC_05_27_2020-EX-10.7-CONSULTING AGREEMENT.PDF",
+CUAD = "CUAD_v1/full_contract_pdf/"
+PART2 = CUAD + "Part_II/Commercial Contracts (Part II-A)/"
+REAL = [
+    ("NETGEAR and Ingram Micro, 1996 to 1998", "A real distributor agreement and the two amendments that changed it.",
+     ["NETGEAR,INC_04_21_2003-EX-10.16-DISTRIBUTOR AGREEMENT",
+      "NETGEAR,INC_04_21_2003-EX-10.16-AMENDMENT TO THE DISTRIBUTOR AGREEMENT BETWEEN INGRAM MICRO AND NETGEAR-",
+      "NETGEAR,INC_04_21_2003-EX-10.16- AMENDMENT #2 TO THE DISTRIBUTION AGREEMENT"],
+     ["Distributor Agreement.pdf", "Amendment 1.pdf", "Amendment 2.pdf"]),
+    ("Slinger Bag consulting agreement", "A real 14 page agreement with one consultant. Good for asking questions.",
+     ["SLINGERBAGINC_05_27_2020-EX-10.7-CONSULTING AGREEMENT"], ["Consulting Agreement.pdf"]),
 ]
+# Bare file names. The single contracts here are also kept out of the answer test in evals/answers.py.
+SAMPLES = [PART2 + "Service/PAXMEDICA,INC_07_02_2020-EX-10.12-Master Service Agreement.PDF",
+           PART2 + "Hosting/BANGIINC_05_25_2005-EX-10-Premium Managed Hosting Agreement.PDF",
+           PART2 + "Consulting Agreements/SLINGERBAGINC_05_27_2020-EX-10.7-CONSULTING AGREEMENT.PDF"]
+
+
+def _files() -> dict[str, str]:
+    from huggingface_hub import HfApi
+    return {Path(f).stem: f for f in HfApi().list_repo_files("theatticusproject/cuad", repo_type="dataset")
+            if f.lower().endswith(".pdf")}
+
+
+def load(name: str, note: str, files: list[tuple[str, bytes]]):
+    """Replace one sample set."""
+    for old in db.rows("select d.id from documents d join workspaces w on w.id = d.workspace_id where w.is_sample and w.name = %s",
+                       name):
+        ingest.forget(old["id"])
+    db.run("delete from workspaces where is_sample and name = %s", name)
+    ws = db.row("insert into workspaces (owner, name, note, is_sample) values ('sample', %s, %s, true) returning id", name, note)["id"]
+    for file, data in files:
+        ingest.submit(ws, "sample", file, data, sample=True)
+    ingest.drain()
+    for d in db.rows("select * from documents where workspace_id = %s", ws):
+        ingest.want_terms(d)
+    ingest.drain()
+    r = db.row("select analysis, analysis_note, (select count(*) from findings where workspace_id = w.id and verification <> "
+               "'rejected') as findings from workspaces w where id = %s", ws)
+    print(name, r, flush=True)
 
 
 def main() -> None:
     db.init()
-    for old in db.rows("delete from documents where is_sample returning id"):
-        ingest.file_of(old["id"]).unlink(missing_ok=True)
-    for name in SAMPLES:
-        path = hf_hub_download("theatticusproject/cuad", ROOT + name, repo_type="dataset")
-        doc_id = ingest.submit("sample", Path(name).name, Path(path).read_bytes(), sample=True)
-        db.run("update documents set status = 'working' where id = %s", doc_id)
-        ingest.process({"id": doc_id, "filename": Path(name).name})
-        terms.extract(db.row("select id, title, text from documents where id = %s", doc_id))
-        d = db.row("select title, kind, overview, page_count, chunk_count, timings from documents "
-                   "where id = %s", doc_id)
-        print(d)
-        for t in db.rows("select body from terms where document_id = %s order by position", doc_id):
-            b = t["body"]
-            c = b.get("compare") or {}
-            print("  ", b["name"], "|", b.get("summary") or
-                  ("UNVERIFIED" if b.get("unverified") else "not found"),
-                  "| p", [q["page"] for q in b.get("quotes", [])], "|", c.get("percentile"),
-                  "unusual" if c.get("unusual") else "", "one-sided" if b.get("one_sided") else "")
+    demo = folders.demo()
+    wanted = [(demo.name, demo.note, [(n, folders.pdf(b, n.rsplit(".", 1)[0])) for n, b in demo.files.items()])]
+    files = _files()
+    for name, note, sources, names in REAL:
+        wanted.append((name, note, [
+            (n, Path(hf_hub_download("theatticusproject/cuad", files[s], repo_type="dataset")).read_bytes())
+            for s, n in zip(sources, names)]))
+    # Sample sets from earlier versions are removed.
+    db.run("delete from workspaces where is_sample and not name = any(%s)", [w[0] for w in wanted])
+    for w in wanted:
+        load(*w)
 
 
 if __name__ == "__main__":

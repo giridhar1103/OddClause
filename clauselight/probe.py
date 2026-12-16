@@ -27,6 +27,7 @@ def _found(q: dict, passages: list[Passage], docs: dict) -> dict | None:
         spans = verify.find(q["quote"], docs[p.doc]["text"], p.start, p.end)
         if spans:
             return {"document": str(p.doc), "title": docs[p.doc]["title"], "start": spans[0][0], "end": spans[-1][1],
+                    "text": " ".join(docs[p.doc]["text"][spans[0][0]:spans[-1][1]].split()),
                     "spans": spans, "where": p.where, "dated": str(docs[p.doc]["dated"] or "")}
     return None
 
