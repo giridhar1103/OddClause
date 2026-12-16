@@ -163,7 +163,7 @@ def first_look(pairs: list[tuple[float, dict, dict]], docs: dict) -> None:
 
 # -- grouping ---------------------------------------------------------------------------------
 
-def group(pairs: list[tuple[dict, dict]], most: int = 6, alike: float = 0.8) -> list[list[dict]]:
+def group(pairs: list[tuple[dict, dict]], most: int = 6, alike: float = 0.74) -> list[list[dict]]:
     """Join pairs about the same property, so one dispute in five documents is one finding.
 
     Sharing a claim isn't enough. In a real contract, chains of loosely related clauses would join up
@@ -353,13 +353,19 @@ def settle(v: dict | None, g: list[dict], docs: dict) -> dict | None:
     if len(sides) < 2:
         v.update(verdict="rejected", recomputed="fewer than two sources take a position")
         return v
-    if v["category"] == "numerical discrepancy":
-        read = [values.read(docs[s["claim"]["document_id"]]["text"][s["start"]:s["end"]]) for s in sides]
-        rels = {values.relation(read[0], q) for q in read[1:]}
-        if rels == {"equal"}:
+    read = [[q for q in values.read(docs[s["claim"]["document_id"]]["text"][s["start"]:s["end"]]) if q.kind != "number"]
+            for s in sides]
+    if all(read):
+        # Whatever the model calls it, code settles plain values: a percentage can't clash with a date,
+        # and 72 hours is three days.
+        if not set.intersection(*({q.kind for q in r} for r in read)):
+            v.update(verdict="rejected", category="different scope", recomputed="the sources state different kinds of value")
+            return v
+        rels = {values.relation(x, y) for i, x in enumerate(read) for y in read[i + 1:]}
+        if rels == {"equal"} and all(len(r) == 1 for r in read) and len({s["claim"]["modality"] for s in sides}) == 1:
             v.update(verdict="rejected", category="agreement", recomputed="the values are equal")
             return v
-        v["recomputed"] = "the values differ" if "differ" in rels else "not comparable by code"
+        v["recomputed"] = "the values differ" if "differ" in rels else ""
     if v["verdict"] == "uncertain":
         v["category"] = "potential contradiction"
     basis = v["basis"].strip()

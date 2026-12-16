@@ -81,6 +81,18 @@ def test_code_overrules_the_model_when_values_are_equal():
     assert v["verdict"] == "rejected" and v["category"] == "agreement"
 
 
+def test_code_overrules_the_model_whatever_the_category():
+    docs = {"a": {"text": "Report a breach within seventy-two (72) hours.", "title": "a"},
+            "b": {"text": "Breaches are reported within three days.", "title": "b"}}
+    group = [claim(1, "a", (1, 0), docs["a"]["text"]), claim(2, "b", (1, 0), docs["b"]["text"])]
+    v = verdict("within seventy-two (72) hours", "within three days", category="direct contradiction")
+    assert conflicts.settle(v, group, docs)["category"] == "agreement"
+
+    docs["b"]["text"] = "Late amounts carry interest of 1.5% per month."
+    v = verdict("within seventy-two (72) hours", "interest of 1.5% per month", category="direct contradiction")
+    assert conflicts.settle(v, group, docs)["recomputed"] == "the sources state different kinds of value"
+
+
 def test_one_sided_findings_are_dropped():
     v = verdict()
     v["sources"] = v["sources"][:1]
