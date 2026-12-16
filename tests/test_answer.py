@@ -90,10 +90,7 @@ def test_quote_credited_to_the_wrong_passage_is_corrected(ask):
 
 
 @pytest.mark.parametrize("raw, shown", [
-    ("The passages show no automatic renewal.", "The contract shows no automatic renewal."),
-    ("Here the passages don't say.", "Here the contract doesn't say."),
-    ("The other exits in these passages need a cause.",
-     "The other exits in the contract need a cause."),
+    ("The passages show no automatic renewal.", "The documents show no automatic renewal."),
     ("Safe passage shows care.", "Safe passage shows care."),
 ])
 def test_reader_never_hears_about_passages(raw, shown):

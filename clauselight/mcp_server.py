@@ -40,7 +40,7 @@ def list_contracts() -> list[dict]:
 def search_contract(contract_id: str, query: str, limit: int = 6) -> list[dict]:
     """Find the passages of one contract that best match a question or phrase."""
     d = _doc(contract_id)
-    got = search(d["id"], load(d["id"]), [query[:400]], k=max(1, min(limit, 12)))
+    got = search(load(d["id"]), [query[:400]], k=max(1, min(limit, 12)))
     return [{"passage": p.ord, "section": p.where, "page": p.page,
              "text": d["text"][p.start:p.end]} for p in got]
 

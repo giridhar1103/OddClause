@@ -99,7 +99,7 @@ def extract(document: dict) -> None:
     doc_id, text = document["id"], document["text"]
     passages = load(doc_id)
     with step("terms.search", "RETRIEVER"):
-        near = {t.key: {p.ord for p in search(doc_id, passages, [t.query], k=3)} for t in TERMS}
+        near = {t.key: {p.ord for p in search(passages, [t.query], k=3)} for t in TERMS}
     opening = {p.ord for p in passages[:2]}
 
     def ask(wanted: list[Term], problems: list[str]) -> dict:
@@ -144,7 +144,9 @@ def extract(document: dict) -> None:
         entry: dict = {"key": term.key, "name": term.name, "found": False}
         quotes, why = checked.get(term.key, ([], ""))
         if quotes:
-            attach_pages(doc_id, quotes)
+            for q in quotes:
+                q["document"] = str(doc_id)
+            attach_pages(quotes)
             entry.update(found=True, summary=drafts[term.key]["summary"], quotes=quotes,
                          one_sided=drafts[term.key]["one_sided"])
             if term.label:

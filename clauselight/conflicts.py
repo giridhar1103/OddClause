@@ -178,6 +178,11 @@ def group(pairs: list[tuple[dict, dict]]) -> list[list[dict]]:
     for a, b in pairs:
         by_id[a["id"]], by_id[b["id"]] = a, b
         parent[root(a["id"])] = root(b["id"])
+    # Two claims read from the same words are one source.
+    ordered = sorted(by_id.values(), key=lambda c: (str(c["document_id"]), c["start_char"]))
+    for x, y in zip(ordered, ordered[1:]):
+        if x["document_id"] == y["document_id"] and y["start_char"] < x["end_char"]:
+            parent[root(x["id"])] = root(y["id"])
     groups = defaultdict(list)
     for i, c in by_id.items():
         groups[root(i)].append(c)
@@ -358,6 +363,9 @@ def settle(v: dict | None, g: list[dict], docs: dict) -> dict | None:
         v["controls"] = v["basis"] = ""
     i = ord(v["controls"].strip()[-1:].upper() or "?") - 65
     v["controls"] = str(g[i]["document_id"]) if basis and 0 <= i < len(g) else ""
+    for s in sources:
+        if v["controls"] and str(s["claim"]["document_id"]) == v["controls"]:
+            s["stance"] = "prevailing"
     return v
 
 
@@ -541,7 +549,7 @@ def mark_answers(workspace_id) -> int:
     sources = db.rows(
         "select s.document_id, s.start_char, s.end_char, f.id, f.title from finding_sources s join findings f "
         "on f.id = s.finding_id where f.workspace_id = %s and f.verification in ('verified', 'uncertain') and "
-        "f.review = 'open' and s.stance in ('conflicting', 'superseded')", workspace_id)
+        "f.review = 'open' and s.stance <> 'context'", workspace_id)
     changed = 0
     for a in db.rows("select id, body, impact from answers where workspace_id = %s and status = 'done'",
                      workspace_id):
@@ -575,7 +583,7 @@ def without(workspace_id, excluded: set[str]) -> dict:
         left = [s for s in src if str(s["document_id"]) not in excluded]
         if len(left) == len(src):
             continue
-        sides = {s["side"].lower() for s in left if s["stance"] in ("conflicting", "superseded")}
+        sides = {s["side"].lower() for s in left if s["stance"] != "context"}
         out["gone" if len(sides) < 2 else "weaker"].append({"id": str(f["id"]), "title": f["title"]})
     for a in db.rows("select id, question, body from answers where workspace_id = %s and status = 'done'",
                      workspace_id):
