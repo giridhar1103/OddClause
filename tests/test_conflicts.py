@@ -93,6 +93,19 @@ def test_code_overrules_the_model_whatever_the_category():
     assert conflicts.settle(v, group, docs)["recomputed"] == "the sources state different kinds of value"
 
 
+def test_evidence_is_where_the_quote_is_not_where_the_model_said():
+    v = verdict()
+    v["sources"][0]["source"], v["sources"][1]["source"] = "B", "A"
+    got = conflicts.settle(v, pair(), DOCS)["sources"]
+    assert [(s["claim"]["document_id"], TEXT[s["claim"]["document_id"]][s["start"]:s["end"]]) for s in got] \
+        == [("a", "within 30 days"), ("b", "within 45 days")]
+
+
+def test_a_source_with_invented_words_is_left_out():
+    v = conflicts.settle(verdict(qb="within 90 days"), pair(), DOCS)
+    assert len(v["sources"]) == 1 and v["verdict"] == "rejected"
+
+
 def test_one_sided_findings_are_dropped():
     v = verdict()
     v["sources"] = v["sources"][:1]

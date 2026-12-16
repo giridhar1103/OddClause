@@ -339,6 +339,23 @@ def check(groups: list[list[dict]], docs: dict) -> Iterator[dict | None]:
         yield from verdicts
 
 
+def place(quote: str, named: dict, g: list[dict], docs: dict) -> tuple[dict, int, int] | None:
+    """Where a quote really is: near the claim it was credited to, near another one, or in any document."""
+    for c in [named, *(c for c in g if c is not named)]:
+        text = docs[c["document_id"]]["text"]
+        spans = verify.find(quote, text, max(0, c["start_char"] - 2500), min(len(text), c["end_char"] + 2500))
+        if spans:
+            start, end = spans[0][0], spans[-1][1]
+            exact = next((x for x in g if x["document_id"] == c["document_id"] and x["start_char"] < end
+                          and x["end_char"] > start), None)
+            return exact or {**c, "id": None}, start, end
+    for i, d in docs.items():
+        spans = verify.find(quote, d["text"], 0, len(d["text"]))
+        if spans:
+            return {**named, "id": None, "document_id": i}, spans[0][0], spans[-1][1]
+    return None
+
+
 def settle(v: dict | None, g: list[dict], docs: dict) -> dict | None:
     """Hold a verdict to the text: find its quotes on the page and recompute its numbers."""
     if v is None:
@@ -348,12 +365,13 @@ def settle(v: dict | None, g: list[dict], docs: dict) -> dict | None:
         i = ord(s["source"].strip()[-1:].upper() or "?") - 65
         if not 0 <= i < len(g):
             continue
-        c, text = g[i], docs[g[i]["document_id"]]["text"]
-        lo, hi = max(0, c["start_char"] - 2500), min(len(text), c["end_char"] + 2500)
-        spans = verify.find(s["quote"], text, lo, hi)
-        start, end = (spans[0][0], spans[-1][1]) if spans else (c["start_char"], c["end_char"])
-        sources.append({"claim": c, "side": " ".join(s["value"].split())[:60] or c["value_text"],
-                        "stance": s["stance"], "start": start, "end": end})
+        spot = place(s["quote"], g[i], g, docs)
+        # A source whose words can't be found is left out. Showing the claim it started from instead would
+        # highlight something other than what was judged.
+        if spot:
+            c, start, end = spot
+            sources.append({"claim": c, "side": " ".join(s["value"].split())[:60] or c["value_text"],
+                            "stance": s["stance"], "start": start, "end": end})
     v = {**v, "sources": sources, "recomputed": ""}
     sides = [s for s in sources if s["stance"] in ("conflicting", "superseded")]
     if len(sides) < 2 and sides:
