@@ -7,17 +7,22 @@ highlight boxes. Pages with no text layer go through Tesseract, which also repor
 from __future__ import annotations
 
 import csv
+import ctypes
 import io
+import logging
 import re
 import subprocess
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import pdfplumber
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
 from .config import settings
+
+log = logging.getLogger(__name__)
 
 
 class PdfError(Exception):
@@ -28,8 +33,8 @@ class PdfError(Exception):
 class Line:
     start: int          # offsets into the document text
     end: int
-    # One box per character run: (start, end, x0, y0, x1, y1), as fractions of the page, top left
-    # origin.
+    # One box per word: (start, end, x0, y0, x1, y1). Coordinates are fractions of the page as it is
+    # displayed, after rotation and cropping, measured from the top left corner.
     runs: list[tuple[int, int, float, float, float, float]]
 
 
@@ -41,7 +46,23 @@ class Page:
     start: int = 0
     end: int = 0
     ocr: bool = False
+    rotation: int = 0
+    error: str | None = None
     lines: list[Line] = field(default_factory=list)
+
+
+@dataclass
+class Cell:
+    table: int
+    page: int
+    row: int
+    col: int
+    box: tuple[float, float, float, float]
+    start: int
+    end: int
+    text: str
+    row_label: str = ""
+    col_label: str = ""
 
 
 @dataclass
@@ -49,6 +70,7 @@ class Parsed:
     text: str
     pages: list[Page]
     ocr_pages: int
+    cells: list[Cell] = field(default_factory=list)
 
 
 @dataclass
@@ -62,8 +84,24 @@ _LIGATURES = {"ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl",
               " ": " ", "­": "-", "\u0002": "-", "￾": "-", "\t": " "}
 
 
-def _text_layer(page: pdfium.PdfPage, w: float, h: float) -> list[_Raw]:
+_GRID = 20_000
+
+
+def _to_display(page: pdfium.PdfPage):
+    """Map PDF user space to fractions of the displayed page. PDFium applies the page's own rotation
+    and crop box, the same way it does when it draws the page, so overlays always line up."""
+    x, y = ctypes.c_int(), ctypes.c_int()
+
+    def convert(px: float, py: float) -> tuple[float, float]:
+        raw.FPDF_PageToDevice(page.raw, 0, 0, _GRID, _GRID, 0, px, py, x, y)
+        return x.value / _GRID, y.value / _GRID
+
+    return convert
+
+
+def _text_layer(page: pdfium.PdfPage) -> list[_Raw]:
     tp = page.get_textpage()
+    convert = _to_display(page)
     lines: list[_Raw] = []
     chars: list[str] = []
     boxes: list = []
@@ -85,7 +123,8 @@ def _text_layer(page: pdfium.PdfPage, w: float, h: float) -> list[_Raw]:
         box = None
         if not ch.isspace():
             x0, y0, x1, y1 = tp.get_charbox(i, loose=True)
-            box = (x0 / w, 1 - y1 / h, x1 / w, 1 - y0 / h)
+            (ax, ay), (bx, by) = convert(x0, y0), convert(x1, y1)
+            box = (min(ax, bx), min(ay, by), max(ax, bx), max(ay, by))
         for c in _LIGATURES.get(ch, ch):
             if ord(c) < 32:
                 continue
@@ -166,20 +205,29 @@ def parse(path: Path, on_page=None) -> Parsed:
             raise PdfError(f"This PDF has {len(doc)} pages. The limit is {settings.max_pages}.")
         pages, content, scanned = [], [], 0
         for i in range(len(doc)):
-            page = doc[i]
-            w, h = page.get_size()
-            lines = _text_layer(page, w, h)
-            used_ocr = False
-            if sum(len(x.text.strip()) for x in lines) < 40 and _has_image(page):
-                scanned += 1
-                if scanned > settings.max_ocr_pages:
-                    raise PdfError("This PDF has more than "
-                                   f"{settings.max_ocr_pages} scanned pages, which is over the "
-                                   "limit for scanned files.")
-                lines, used_ocr = _ocr(page), True
-            pages.append(Page(i + 1, w, h, ocr=used_ocr))
+            # One damaged page is recorded and skipped. The rest of the document still counts.
+            lines, used_ocr, problem, w, h, turn = [], False, None, 612.0, 792.0, 0
+            try:
+                page = doc[i]
+                w, h, turn = *page.get_size(), page.get_rotation()
+                lines = _text_layer(page)
+                if sum(len(x.text.strip()) for x in lines) < 40 and _has_image(page):
+                    scanned += 1
+                    if scanned > settings.max_ocr_pages:
+                        raise PdfError("This PDF has more than "
+                                       f"{settings.max_ocr_pages} scanned pages, which is over "
+                                       "the limit for scanned files.")
+                    lines, used_ocr = _ocr(page), True
+                page.close()
+            except PdfError as e:
+                if "limit" in str(e):
+                    raise
+                problem = str(e)
+            except (pdfium.PdfiumError, ValueError) as e:
+                log.warning("page %s failed: %s", i + 1, type(e).__name__)
+                problem = "This page could not be read."
+            pages.append(Page(i + 1, w, h, ocr=used_ocr, rotation=turn, error=problem))
             content.append(lines)
-            page.close()
             if on_page:
                 on_page(i + 1, len(doc))
     finally:
@@ -213,7 +261,54 @@ def parse(path: Path, on_page=None) -> Parsed:
     text = "".join(parts)
     if len(re.sub(r"\W", "", text)) < 200:
         raise PdfError("No readable text was found in this PDF.")
-    return Parsed(text, pages, sum(p.ocr for p in pages))
+    return Parsed(text, pages, sum(p.ocr for p in pages), _tables(path, pages, text))
+
+
+def _tables(path: Path, pages: list[Page], text: str) -> list[Cell]:
+    """Ruled tables, cell by cell, tied to the same character offsets as the rest of the text."""
+    out: list[Cell] = []
+    count = 0
+    try:
+        with pdfplumber.open(path) as doc:
+            for page in pages:
+                src = doc.pages[page.number - 1]
+                if page.ocr or page.error or page.rotation or len(src.rects) + len(src.lines) < 4:
+                    continue
+                x0, top, x1, bottom = src.bbox
+                for table in src.find_tables():
+                    if len(table.rows) < 2 or len(table.rows[0].cells) < 2:
+                        continue
+                    cells = []
+                    for r, row in enumerate(table.rows):
+                        for c, box in enumerate(row.cells):
+                            if box:
+                                frac = ((box[0] - x0) / (x1 - x0), (box[1] - top) / (bottom - top),
+                                        (box[2] - x0) / (x1 - x0), (box[3] - top) / (bottom - top))
+                                cells.append(_cell(count, page, r, c, frac, text))
+                    if sum(bool(c.text) for c in cells) >= 4:
+                        out += _labelled(cells)
+                        count += 1
+    except Exception as e:  # noqa: BLE001
+        # The text is already safe, so a table that can't be read is not worth failing the file.
+        log.warning("tables skipped: %s", type(e).__name__)
+    return out
+
+
+def _cell(table: int, page: Page, r: int, c: int, box, text: str) -> Cell:
+    inside = [w for line in page.lines for w in line.runs
+              if box[0] <= (w[2] + w[4]) / 2 <= box[2] and box[1] <= (w[3] + w[5]) / 2 <= box[3]]
+    start = min((w[0] for w in inside), default=0)
+    return Cell(table, page.number, r, c, tuple(round(v, 4) for v in box), start,
+                max((w[1] for w in inside), default=0), " ".join(text[w[0]:w[1]] for w in inside))
+
+
+def _labelled(cells: list[Cell]) -> list[Cell]:
+    head = {c.col: c.text for c in cells if c.row == 0}
+    side = {c.row: c.text for c in cells if c.col == 0}
+    for c in cells:
+        c.col_label = head.get(c.col, "") if c.row else ""
+        c.row_label = side.get(c.row, "") if c.col else ""
+    return cells
 
 
 def _has_image(page: pdfium.PdfPage) -> bool:
@@ -240,6 +335,31 @@ def render(path: Path, number: int, width: int) -> bytes:
         image = page.render(scale=width / page.get_width()).to_pil().convert("RGB")
         buf = io.BytesIO()
         image.save(buf, "WEBP", quality=82)
+        return buf.getvalue()
+    finally:
+        doc.close()
+
+
+def words_in(page_lines: list, rect: list[float]) -> tuple[int, int] | None:
+    """The span of document text covered by a rectangle drawn on a page."""
+    x0, y0, x1, y1 = rect
+    hit = [r for _, _, runs in page_lines for r in runs
+           if x0 <= (r[2] + r[4]) / 2 <= x1 and y0 <= (r[3] + r[5]) / 2 <= y1]
+    return (min(r[0] for r in hit), max(r[1] for r in hit)) if hit else None
+
+
+def crop(path: Path, number: int, rect: list[float], width: int = 900) -> bytes:
+    """Part of a page as a PNG, for reports and for reading a drawn region."""
+    doc = pdfium.PdfDocument(path)
+    try:
+        page = doc[number - 1]
+        x0, y0, x1, y1 = rect
+        scale = min(5.0, width / max(1.0, page.get_width() * (x1 - x0)))
+        image = page.render(scale=scale).to_pil().convert("RGB")
+        w, h = image.size
+        buf = io.BytesIO()
+        image.crop((int(x0 * w), int(y0 * h), max(int(x1 * w), int(x0 * w) + 2),
+                    max(int(y1 * h), int(y0 * h) + 2))).save(buf, "PNG")
         return buf.getvalue()
     finally:
         doc.close()

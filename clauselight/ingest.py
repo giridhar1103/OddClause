@@ -1,22 +1,30 @@
-"""Turning an uploaded PDF into a searchable contract. One file is processed at a time."""
+"""Background work: reading files, taking claims from them, and analysing each workspace.
+
+Jobs live in the database, so a restart or a failed model call loses nothing. One thread does the CPU
+work and another waits on the model.
+"""
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import threading
 import time
 from pathlib import Path
 
+import psycopg
 from psycopg.types.json import Jsonb
 
-from . import db, models, terms
+from . import claims, conflicts, db, llm, models, terms
 from .chunking import clause, contextual
 from .config import settings
 from .pdf import PdfError, parse
 from .tracing import step
 
 log = logging.getLogger(__name__)
-_wake = threading.Event()
+_wake = {"read": threading.Event(), "think": threading.Event()}
+KINDS = {"read": ["ingest"], "think": ["claims", "terms", "analyse"]}
+ATTEMPTS = 4
 
 
 def file_of(document_id) -> Path:
@@ -63,10 +71,16 @@ def process(doc: dict) -> None:
         with db.pool().connection() as c, c.transaction(), c.cursor() as cur:
             cur.execute("delete from pages where document_id = %s", (doc_id,))
             cur.execute("delete from chunks where document_id = %s", (doc_id,))
+            cur.execute("delete from cells where document_id = %s", (doc_id,))
             cur.executemany(
-                "insert into pages values (%s, %s, %s, %s, %s, %s, %s, %s)",
+                "insert into pages values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 [(doc_id, p.number, p.width, p.height, p.start, p.end, p.ocr,
-                  Jsonb([[ln.start, ln.end, ln.runs] for ln in p.lines])) for p in parsed.pages])
+                  Jsonb([[ln.start, ln.end, ln.runs] for ln in p.lines]), p.rotation, p.error)
+                 for p in parsed.pages])
+            cur.executemany(
+                "insert into cells values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                [(doc_id, c.table, c.page, c.row, c.col, list(c.box), c.start, c.end, c.text,
+                  c.row_label, c.col_label) for c in parsed.cells])
             page_at = [(p.start, p.number) for p in parsed.pages]
             cur.executemany(
                 "insert into chunks values (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
@@ -77,81 +91,166 @@ def process(doc: dict) -> None:
             cur.execute(
                 "update documents set status = 'ready', stage = 'Ready', progress = 1, "
                 "page_count = %s, ocr_pages = %s, chunk_count = %s, text = %s, title = %s, "
-                "timings = %s, terms_status = 'working' where id = %s",
+                "timings = %s, facts_status = 'waiting', analyzed = false where id = %s",
                 (len(parsed.pages), parsed.ocr_pages, len(chunks), parsed.text, title,
                  Jsonb(timings), doc_id))
         info.update(pages=len(parsed.pages), chunks=len(chunks), ocr_pages=parsed.ocr_pages)
 
 
-def _terms(doc_id) -> None:
-    doc = db.row("select id, title, text from documents where id = %s", doc_id)
-    if not doc:
-        return
-    try:
-        terms.extract(doc)
-    except Exception as e:  # noqa: BLE001
-        log.warning("key terms failed for %s: %s", doc_id, type(e).__name__)
-        db.run("update documents set terms_status = 'failed' where id = %s", doc_id)
-
-
-def submit(owner: str, filename: str, data: bytes, sample: bool = False):
+def submit(workspace_id, owner: str, filename: str, data: bytes, sample: bool = False):
     doc = db.row(
-        "insert into documents (owner, filename, is_sample, title, expires_at) values "
-        "(%s, %s, %s, %s, case when %s then null else now() + make_interval(hours => %s) end) "
-        "returning id", owner, filename[:200], sample, Path(filename).stem[:90], sample,
-        settings.retention_hours)
+        "insert into documents (workspace_id, owner, filename, is_sample, title, sha256, expires_at) "
+        "select id, %s, %s, %s, %s, %s, expires_at from workspaces where id = %s returning id",
+        owner, filename[:200], sample, Path(filename).stem[:90], hashlib.sha256(data).hexdigest(),
+        workspace_id)
     path = file_of(doc["id"])
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
-    _wake.set()
+    db.enqueue("ingest", workspace_id, doc["id"])
+    _wake["read"].set()
     return doc["id"]
 
 
-def run_next() -> bool:
-    doc = db.row("update documents set status = 'working' where id = (select id from documents "
-                 "where status = 'queued' order by created_at for update skip locked limit 1) "
-                 "returning id, filename")
-    if not doc:
-        return False
+# -- jobs -------------------------------------------------------------------------------------
+
+def _ingest(job: dict) -> None:
+    doc = db.row("update documents set status = 'working' where id = %s returning *", job["document_id"])
     try:
         process(doc)
     except PdfError as e:
-        db.run("update documents set status = 'failed', error = %s where id = %s", str(e),
-               doc["id"])
-    except Exception:
-        log.exception("could not process %s", doc["id"])
-        db.run("update documents set status = 'failed', error = %s where id = %s",
-               "Something went wrong while reading this file. Please try again.", doc["id"])
+        # Trying again won't help, so the reader is told why instead.
+        db.run("update documents set status = 'failed', error = %s where id = %s", str(e), doc["id"])
     else:
-        # Questions can be asked already; the checklist fills in behind them.
-        threading.Thread(target=_terms, args=(doc["id"],), daemon=True).start()
+        db.enqueue("claims", job["workspace_id"], doc["id"])
+    # The rest of the set can still be analysed without this file.
+    db.enqueue("analyse", job["workspace_id"], delay=2)
+    _wake["think"].set()
+
+
+def _claims(job: dict) -> None:
+    doc = db.row("update documents set facts_status = 'working' where id = %s returning *", job["document_id"])
+    claims.extract(doc)
+    db.enqueue("analyse", job["workspace_id"], delay=2)
+
+
+def _terms(job: dict) -> None:
+    doc = db.row("update documents set terms_status = 'working' where id = %s returning id, title, text",
+                 job["document_id"])
+    terms.extract(doc)
+
+
+def _analyse(job: dict) -> None:
+    ws = job["workspace_id"]
+    busy = db.row("select count(*) as n from jobs where workspace_id = %s and kind in ('ingest', 'claims') and "
+                  "status in ('queued', 'working')", ws)["n"]
+    if busy:
+        # The last file to finish starts the analysis, so a batch is compared once, not once per file.
+        db.enqueue("analyse", ws, delay=5)
+        return
+    fresh = {d["id"] for d in conflicts.documents(ws) if not d["analyzed"]}
+
+    def note(text: str) -> None:
+        db.run("update workspaces set analysis = 'working', analysis_note = %s where id = %s", text, ws)
+
+    if fresh:
+        result = conflicts.run(ws, fresh, note)
+        db.run("update documents set analyzed = true where id = any(%s)", list(fresh))
+        note(f"Compared {result['claims']} statements")
+    db.run("update workspaces set analysis = 'ready' where id = %s", ws)
+
+
+_RUN = {"ingest": _ingest, "claims": _claims, "terms": _terms, "analyse": _analyse}
+
+
+def run_next(lane: str) -> bool:
+    """Take one job. A model or database outage is worth another try later. A bug is not: it would fail the
+    same way and spend model calls doing it."""
+    job = db.row("update jobs set status = 'working', attempts = attempts + 1 where id = (select id from jobs "
+                 "where status = 'queued' and kind = any(%s) and run_after <= now() order by run_after, id "
+                 "for update skip locked limit 1) returning *", KINDS[lane])
+    if not job:
+        return False
+    try:
+        _RUN[job["kind"]](job)
+        db.run("update jobs set status = 'done' where id = %s", job["id"])
+    except Exception as e:  # noqa: BLE001
+        why = str(e)[:200] if isinstance(e, llm.LLMError) else type(e).__name__
+        log.warning("%s job %s failed (%s of %s): %s", job["kind"], job["id"], job["attempts"], ATTEMPTS, why,
+                    exc_info=not isinstance(e, llm.LLMError))
+        if job["attempts"] < ATTEMPTS and isinstance(e, (llm.LLMError, psycopg.OperationalError)):
+            db.run("update jobs set status = 'queued', error = %s, run_after = now() + make_interval(secs => %s) "
+                   "where id = %s", why, 8 * 3 ** job["attempts"], job["id"])
+            return True
+        db.run("update jobs set status = 'failed', error = %s where id = %s", why, job["id"])
+        _give_up(job)
     return True
 
 
+def _give_up(job: dict) -> None:
+    doc, ws = job["document_id"], job["workspace_id"]
+    if job["kind"] == "ingest":
+        db.run("update documents set status = 'failed', error = 'Something went wrong while reading this file. "
+               "Please try again.' where id = %s", doc)
+    elif job["kind"] == "claims":
+        db.run("update documents set facts_status = 'failed' where id = %s", doc)
+        db.enqueue("analyse", ws)
+    elif job["kind"] == "terms":
+        db.run("update documents set terms_status = 'failed' where id = %s", doc)
+    else:
+        db.run("update workspaces set analysis = 'failed', analysis_note = 'The comparison could not be finished.' "
+               "where id = %s", ws)
+
+
+def want_terms(doc: dict) -> None:
+    """The checklist is filled in the first time somebody opens it."""
+    if doc["status"] == "ready" and doc["terms_status"] == "waiting":
+        db.run("update documents set terms_status = 'working' where id = %s", doc["id"])
+        db.enqueue("terms", doc["workspace_id"], doc["id"])
+        _wake["think"].set()
+
+
 def purge() -> None:
-    """Delete expired contracts: file, text, vectors and answers."""
-    for r in db.rows("delete from documents where expires_at < now() returning id"):
+    """Delete expired workspaces: files, text, vectors, claims, findings and answers."""
+    files = db.rows("select d.id from documents d join workspaces w on w.id = d.workspace_id where "
+                    "w.expires_at < now()")
+    db.run("delete from workspaces where expires_at < now()")
+    for r in files:
         file_of(r["id"]).unlink(missing_ok=True)
     db.run("delete from usage where day < current_date - 7")
+    db.run("delete from jobs where status in ('done', 'failed') and created_at < now() - interval '3 days'")
 
 
-def worker() -> None:
-    # A restart puts interrupted files back in the queue.
-    db.run("update documents set status = 'queued' where status = 'working'")
-    db.run("update documents set terms_status = 'failed' where terms_status = 'working'")
+def recover() -> None:
+    """Put back whatever a restart interrupted."""
+    db.run("update jobs set status = 'queued' where status = 'working'")
+
+
+def worker(lane: str) -> None:
     last = 0.0
     while True:
         try:
-            if time.time() - last > 600:
+            if lane == "read" and time.time() - last > 600:
                 purge()
                 last = time.time()
-            if not run_next():
-                _wake.wait(5)
-                _wake.clear()
+            if not run_next(lane):
+                _wake[lane].wait(2)
+                _wake[lane].clear()
         except Exception:
             log.exception("worker error")
             time.sleep(5)
 
 
 def start() -> None:
-    threading.Thread(target=worker, name="ingest", daemon=True).start()
+    recover()
+    for lane in KINDS:
+        threading.Thread(target=worker, args=(lane,), name=lane, daemon=True).start()
+
+
+def drain() -> None:
+    """Run every waiting job now. Used by the sample loader, evals and tests."""
+    while True:
+        if run_next("read") or run_next("think"):
+            continue
+        if not db.row("select 1 from jobs where status = 'queued' limit 1"):
+            return
+        db.run("update jobs set run_after = now() where status = 'queued'")

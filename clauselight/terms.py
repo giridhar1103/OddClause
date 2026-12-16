@@ -161,9 +161,8 @@ def extract(document: dict) -> None:
             c.execute("insert into terms values (%s, %s, %s, %s) on conflict (document_id, key) "
                       "do update set body = excluded.body",
                       (doc_id, entry["key"], pos, Jsonb(entry)))
-        c.execute("update documents set terms_status = 'ready', title = %s, kind = %s, "
-                  "overview = %s where id = %s",
-                  (first["title"][:140], first["kind"][:40], first["overview"][:600], doc_id))
+        c.execute("update documents set terms_status = 'ready', overview = %s where id = %s",
+                  (first["overview"][:600], doc_id))
 
 
 def locate(q: dict, text: str, passages: list) -> tuple[dict, object] | None:

@@ -57,3 +57,44 @@ def test_scanned_page_is_read_with_positions(tmp_path):
     assert p.ocr_pages == 1
     at = p.text.index("sixty")
     assert pdf.boxes_for([(x.start, x.end, x.runs) for x in p.pages[0].lines], at, at + 5)
+
+
+@pytest.mark.parametrize("turn", [0, 90, 180, 270])
+def test_boxes_follow_rotation_and_cropping(tmp_path, turn):
+    """The box for a word must cover dark pixels where the word is drawn, whatever the page does."""
+    doc = pdfium.PdfDocument(make(tmp_path / "a.pdf", 1))
+    doc[0].set_rotation(turn)
+    doc[0].set_cropbox(50, 500, 560, 780)
+    doc.save(tmp_path / "t.pdf")
+    p = pdf.parse(tmp_path / "t.pdf")
+    at = p.text.index("signature")
+    (x0, y0, x1, y1), = pdf.boxes_for([(x.start, x.end, x.runs) for x in p.pages[0].lines],
+                                      at, at + 9)
+    image = pdfium.PdfDocument(tmp_path / "t.pdf")[0].render(scale=2).to_pil().convert("L")
+    w, h = image.size
+    inside = image.crop((int(x0 * w), int(y0 * h), int(x1 * w), int(y1 * h)))
+    assert inside.getextrema()[0] < 90
+    assert (x1 - x0) * w > 20 or (y1 - y0) * h > 20
+
+
+def test_table_cells_know_their_labels_and_place(tmp_path):
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table
+    rows = [["Phase", "Due", "Fee"], ["Design", "March 1, 2026", "$12,000"],
+            ["Build", "June 1, 2026", "$48,500"]]
+    table = Table(rows, colWidths=[150, 150, 100])
+    table.setStyle([("GRID", (0, 0), (-1, -1), 0.5, colors.black)])
+    doc = SimpleDocTemplate(str(tmp_path / "t.pdf"), pagesize=letter)
+    from reportlab.lib.styles import getSampleStyleSheet
+    from reportlab.platypus import Paragraph
+    body = getSampleStyleSheet()["BodyText"]
+    doc.build([Paragraph("The fees below are payable under this agreement. " * 6, body), table])
+    p = pdf.parse(tmp_path / "t.pdf")
+    cell = next(c for c in p.cells if c.text == "$48,500")
+    assert (cell.row_label, cell.col_label) == ("Build", "Fee")
+    assert p.text[cell.start:cell.end] == "$48,500"
+    words = pdf.boxes_for([(x.start, x.end, x.runs) for x in p.pages[0].lines], cell.start,
+                          cell.end)[0]
+    assert cell.box[0] <= words[0] and words[2] <= cell.box[2]
+    assert pdf.words_in([(x.start, x.end, x.runs) for x in p.pages[0].lines],
+                        list(cell.box)) == (cell.start, cell.end)

@@ -20,7 +20,7 @@ build-backend = "setuptools.build_meta"
 packages = ["clauselight"]
 package-data = { clauselight = ["adapter.npy"] }
 [tool.ruff]
-line-length = 100
+line-length = 122
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
 ignore = ["B008", "B905"]

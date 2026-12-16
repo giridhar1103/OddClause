@@ -11,6 +11,19 @@ from psycopg_pool import ConnectionPool
 from .config import settings
 
 SCHEMA = """
+create table if not exists workspaces (
+  id uuid primary key default gen_random_uuid(),
+  owner text not null,
+  name text not null,
+  note text not null default '',
+  is_sample boolean not null default false,
+  analysis text not null default 'idle',        -- idle, working, ready, failed
+  analysis_note text not null default '',
+  created_at timestamptz not null default now(),
+  expires_at timestamptz
+);
+create index if not exists workspaces_owner on workspaces(owner, created_at desc);
+
 create table if not exists documents (
   id uuid primary key default gen_random_uuid(),
   owner text not null,
@@ -34,6 +47,16 @@ create table if not exists documents (
 );
 create index if not exists documents_owner on documents(owner, created_at desc);
 create index if not exists documents_expiry on documents(expires_at);
+alter table documents add column if not exists workspace_id uuid references workspaces on delete cascade;
+alter table documents add column if not exists sha256 text not null default '';
+alter table documents add column if not exists facts_status text not null default 'waiting';
+alter table documents add column if not exists profile jsonb not null default '{}';
+alter table documents add column if not exists dated date;
+alter table documents add column if not exists effective_from date;
+alter table documents add column if not exists effective_until date;
+alter table documents add column if not exists analyzed boolean not null default false;
+alter table documents add column if not exists authoritative boolean not null default false;
+create index if not exists documents_workspace on documents(workspace_id);
 
 create table if not exists pages (
   document_id uuid not null references documents on delete cascade,
@@ -45,6 +68,23 @@ create table if not exists pages (
   ocr boolean not null default false,
   lines jsonb not null,
   primary key (document_id, number)
+);
+alter table pages add column if not exists rotation int not null default 0;
+alter table pages add column if not exists error text;
+
+create table if not exists cells (
+  document_id uuid not null references documents on delete cascade,
+  table_no int not null,
+  page int not null,
+  row_no int not null,
+  col_no int not null,
+  box real[] not null,
+  start_char int not null,
+  end_char int not null,
+  content text not null,
+  row_label text not null,
+  col_label text not null,
+  primary key (document_id, table_no, row_no, col_no)
 );
 
 create table if not exists chunks (
@@ -70,13 +110,126 @@ create table if not exists terms (
 
 create table if not exists answers (
   id uuid primary key default gen_random_uuid(),
-  document_id uuid not null references documents on delete cascade,
+  document_id uuid references documents on delete cascade,
   question text not null,
   status text not null default 'working',
   body jsonb not null default '{}',
   created_at timestamptz not null default now()
 );
+alter table answers alter column document_id drop not null;
+alter table answers add column if not exists workspace_id uuid references workspaces on delete cascade;
+alter table answers add column if not exists scope uuid[] not null default '{}';
+alter table answers add column if not exists pinned boolean not null default false;
+alter table answers add column if not exists impact jsonb not null default '[]';
 create index if not exists answers_document on answers(document_id, created_at);
+create index if not exists answers_workspace on answers(workspace_id, created_at);
+
+-- A person, company or thing that documents refer to, possibly by several names.
+create table if not exists entities (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null references workspaces on delete cascade,
+  name text not null,
+  kind text not null default 'party',
+  aliases text[] not null default '{}',
+  locked boolean not null default false         -- edited by a person, so never merged again
+);
+create index if not exists entities_workspace on entities(workspace_id);
+
+-- One statement a document makes, small enough to be true or false by itself.
+create table if not exists claims (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null references workspaces on delete cascade,
+  document_id uuid not null references documents on delete cascade,
+  ord int not null,
+  topic text not null,
+  entity_id bigint references entities on delete set null,
+  subject text not null,
+  attribute text not null,
+  statement text not null,
+  value_text text not null default '',
+  quantities jsonb not null default '[]',
+  modality text not null,
+  conditions text not null default '',
+  exceptions text not null default '',
+  effective_from date,
+  effective_until date,
+  quote text not null,
+  start_char int not null,
+  end_char int not null,
+  page int not null,
+  embedding vector(384) not null
+);
+create index if not exists claims_workspace on claims(workspace_id, document_id);
+
+create table if not exists compared (
+  a bigint not null references claims on delete cascade,
+  b bigint not null references claims on delete cascade,
+  outcome text not null,
+  why text not null default '',
+  primary key (a, b)
+);
+
+alter table compared add column if not exists why text not null default '';
+alter table compared add column if not exists checked boolean not null default false;
+
+create table if not exists findings (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references workspaces on delete cascade,
+  category text not null,
+  severity text not null default 'minor',       -- critical, major, minor
+  topic text not null default '',
+  attribute text not null default '',
+  title text not null,
+  explanation text not null default '',
+  detected jsonb not null default '{}',         -- what the first pass concluded
+  verified jsonb not null default '{}',         -- what the independent second pass concluded
+  verification text not null default 'pending', -- verified, uncertain, rejected, computed
+  review text not null default 'open',
+  note text not null default '',
+  assignee text not null default '',
+  reopened text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists findings_workspace on findings(workspace_id);
+
+-- Where each side of a finding stands on the page.
+create table if not exists finding_sources (
+  finding_id uuid not null references findings on delete cascade,
+  position int not null,
+  document_id uuid not null references documents on delete cascade,
+  claim_id bigint references claims on delete set null,
+  side text not null,                           -- the value or position this source takes
+  stance text not null default 'conflicting',   -- conflicting, superseded, supporting, context
+  start_char int not null,
+  end_char int not null,
+  primary key (finding_id, position)
+);
+create index if not exists finding_sources_document on finding_sources(document_id);
+
+create table if not exists audit (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null references workspaces on delete cascade,
+  finding_id uuid references findings on delete cascade,
+  action text not null,
+  detail jsonb not null default '{}',
+  undone boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists audit_workspace on audit(workspace_id, id);
+
+create table if not exists jobs (
+  id bigint generated always as identity primary key,
+  workspace_id uuid references workspaces on delete cascade,
+  document_id uuid references documents on delete cascade,
+  kind text not null,
+  status text not null default 'queued',        -- queued, working, done, failed
+  attempts int not null default 0,
+  run_after timestamptz not null default now(),
+  error text,
+  created_at timestamptz not null default now()
+);
+create index if not exists jobs_waiting on jobs(kind, status, run_after);
 
 -- Clauses from 510 public contracts, labelled by lawyers (CUAD). Used for comparison.
 create table if not exists library (
@@ -96,6 +249,19 @@ create table if not exists usage (
   count int not null default 0,
   primary key (day, visitor, kind)
 );
+
+-- Documents from before workspaces existed each get one of their own.
+do $$
+declare d record; w uuid;
+begin
+  for d in select * from documents where workspace_id is null loop
+    insert into workspaces (owner, name, is_sample, expires_at, analysis)
+      values (d.owner, coalesce(nullif(d.title, ''), d.filename), d.is_sample, d.expires_at, 'idle')
+      returning id into w;
+    update documents set workspace_id = w where id = d.id;
+    update answers set workspace_id = w where document_id = d.id;
+  end loop;
+end $$;
 """
 
 
@@ -124,6 +290,14 @@ def row(sql: str, *args) -> dict | None:
 def run(sql: str, *args) -> int:
     with pool().connection() as c:
         return c.execute(sql, args).rowcount
+
+
+def enqueue(kind: str, workspace_id=None, document_id=None, delay: int = 0) -> None:
+    """Add a job unless the same one is already waiting."""
+    run("insert into jobs (kind, workspace_id, document_id, run_after) select %s, %s, %s, now() + "
+        "make_interval(secs => %s) where not exists (select 1 from jobs where kind = %s and status "
+        "= 'queued' and workspace_id is not distinct from %s and document_id is not distinct from "
+        "%s)", kind, workspace_id, document_id, delay, kind, workspace_id, document_id)
 
 
 def spend(visitor: str, kind: str, visitor_limit: int, site_limit: int | None = None) -> bool:
