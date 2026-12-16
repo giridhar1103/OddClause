@@ -214,7 +214,7 @@ class Answerer:
                         bad.append(f"Point {n}: {', '.join(loose)} does not appear in the passages it cites. "
                                    "If it is the result of a sum, use calculation and write {result}.")
                 if sum_:
-                    text = text.replace("{result}", sum_["shown"])
+                    text = re.sub(r"[$€£]?\{result\}( (US )?dollars| USD)?", lambda _: sum_["shown"], text)
                 problems += bad
                 points.append({"text": for_reader(text), "quotes": cites, "failed": bool(bad),
                                "support": "calculated" if sum_ else p["support"], "calculation": sum_})
@@ -251,7 +251,7 @@ class Answerer:
         if result is None:
             return None, ["the formula could not be evaluated."]
         money = c["unit"].strip() in ("$", "USD", "€", "£")
-        shown = f"{float(result):,.2f}" if money or "." in result else f"{int(result):,}"
+        shown = f"{float(result):,.2f}" if "." in result else f"{int(result):,}"
         shown = {"USD": "$"}.get(c["unit"].strip(), c["unit"].strip()) + shown if money else \
             f"{shown}{'' if c['unit'].strip() in ('', '%') else ' '}{c['unit'].strip()}"
         return {"formula": c["formula"], "inputs": inputs, "result": result, "shown": shown}, []

@@ -15,11 +15,11 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import db, ingest, llm, mcp_server, models
+from . import conflicts, db, ingest, llm, mcp_server, models, probe, report, workspace
 from .answer import Answerer
 from .config import settings
 from .pdf import render
@@ -80,22 +80,59 @@ def visitor(request: Request) -> str:
     return _hash("ip:" + ip)
 
 
+GONE = f"This is not available. Uploads are deleted after {settings.retention_hours} hours."
+DOC_COLUMNS = ("id, workspace_id, filename, title, kind, overview, status, stage, progress, error, page_count, ocr_pages, "
+               "chunk_count, timings, terms_status, facts_status, is_sample, expires_at, dated, effective_from, "
+               "effective_until, authoritative, profile, created_at")
+
+
+def opened(ws_id: UUID, owner: str = Depends(session)) -> dict:
+    """A workspace this visitor may read."""
+    w = db.row("select * from workspaces where id = %s and (owner = %s or is_sample)", ws_id, owner)
+    if not w:
+        raise HTTPException(404, GONE)
+    return {**w, "mine": w["owner"] == owner}
+
+
+def editable(w: dict = Depends(opened)) -> dict:
+    if not w["mine"]:
+        raise HTTPException(403, "This is a shared sample. Make your own copy to change it.")
+    return w
+
+
 def document(doc_id: UUID, owner: str = Depends(session)) -> dict:
-    d = db.row("select * from documents where id = %s and (owner = %s or is_sample)", doc_id, owner)
+    d = db.row("select d.*, w.owner = %s as mine from documents d join workspaces w on w.id = d.workspace_id where d.id = %s "
+               "and (w.owner = %s or w.is_sample)", owner, doc_id, owner)
     if not d:
-        raise HTTPException(404, "This contract is not available. Uploads are deleted after "
-                                 f"{settings.retention_hours} hours.")
+        raise HTTPException(404, GONE)
     return d
 
 
-def _card(d: dict) -> dict:
-    keys = ("id", "filename", "title", "kind", "overview", "status", "stage", "progress", "error",
-            "page_count", "ocr_pages", "chunk_count", "timings", "terms_status", "is_sample",
-            "expires_at")
-    return {k: d[k] for k in keys}
+def finding(finding_id: UUID, owner: str = Depends(session)) -> dict:
+    f = db.row("select f.workspace_id, w.owner = %s as mine from findings f join workspaces w on w.id = f.workspace_id where "
+               "f.id = %s and (w.owner = %s or w.is_sample)", owner, finding_id, owner)
+    got = workspace.findings(f["workspace_id"], finding_id) if f else []
+    if not got:
+        raise HTTPException(404, GONE)
+    return {**got[0], "mine": f["mine"]}
 
 
-# -- routes ------------------------------------------------------------------------------------
+def spend(who: str) -> None:
+    if not db.spend(who, "question", settings.visitor_questions, settings.site_questions):
+        raise HTTPException(429, "The daily limit has been reached. Everything already found stays available, and the limit "
+                                 "resets at midnight UTC.")
+
+
+def ready(ws_id, scope: list[UUID] | None = None) -> list[dict]:
+    docs = conflicts.documents(ws_id)
+    if scope:
+        docs = [d for d in docs if d["id"] in scope]
+    if not docs:
+        raise HTTPException(409, "No document here is ready yet.")
+    return docs
+
+
+# -- workspaces --------------------------------------------------------------------------------
 
 @app.get("/api/health")
 def health():
@@ -109,23 +146,74 @@ def info(who: str = Depends(visitor)):
                   "coalesce(sum(count), 0) as site from usage where day = current_date "
                   "and kind = 'question'", who)
     left = min(settings.visitor_questions - used["mine"], settings.site_questions - used["site"])
-    return {"model": llm.label("answer"), "max_mb": settings.max_upload_mb,
-            "max_pages": settings.max_pages, "retention_hours": settings.retention_hours,
+    return {"model": llm.label("answer"), "max_mb": settings.max_upload_mb, "max_pages": settings.max_pages,
+            "max_documents": settings.max_documents, "retention_hours": settings.retention_hours,
             "questions_left": max(0, left)}
 
 
-@app.get("/api/documents")
-def documents(owner: str = Depends(session)):
-    cols = ("id, filename, title, kind, overview, status, stage, progress, error, page_count, "
-            "ocr_pages, chunk_count, timings, terms_status, is_sample, expires_at")
-    return {"mine": db.rows(f"select {cols} from documents where owner = %s and not is_sample "
-                            "order by created_at desc", owner),
-            "samples": db.rows(f"select {cols} from documents where is_sample and status = 'ready' "
-                               "order by created_at")}
+@app.get("/api/workspaces")
+def workspaces(owner: str = Depends(session)):
+    rows = db.rows(
+        "select w.id, w.name, w.note, w.is_sample, w.analysis, w.expires_at, w.owner = %s as mine, (select count(*) from documents d "
+        "where d.workspace_id = w.id) as documents, (select coalesce(sum(page_count), 0) from documents d where d.workspace_id = w.id) "
+        "as pages, (select count(*) from findings f where f.workspace_id = w.id and f.verification <> 'rejected' and f.review = 'open') "
+        "as open, (select id from documents d where d.workspace_id = w.id order by created_at, id limit 1) as cover from workspaces w "
+        "where w.owner = %s or w.is_sample order by w.is_sample, w.created_at desc", owner, owner)
+    return {"mine": [w for w in rows if w["mine"] and not w["is_sample"]],
+            "samples": sorted((w for w in rows if w["is_sample"]), key=lambda w: -w["documents"])}
 
 
-@app.post("/api/documents", status_code=201)
-async def upload(file: UploadFile = File(...), owner: str = Depends(session),
+class Named(BaseModel):
+    name: str = Field(min_length=1, max_length=90)
+
+
+@app.post("/api/workspaces", status_code=201)
+def create(body: Named, owner: str = Depends(session)):
+    if db.row("select count(*) as n from workspaces where owner = %s", owner)["n"] >= 20:
+        raise HTTPException(409, "You have 20 sets open. Delete one to start another.")
+    return db.row("insert into workspaces (owner, name, expires_at) values (%s, %s, now() + make_interval(hours => %s)) "
+                  "returning id", owner, " ".join(body.name.split()), settings.retention_hours)
+
+
+@app.get("/api/workspaces/{ws_id}")
+def show(w: dict = Depends(opened), owner: str = Depends(session)):
+    docs = db.rows(f"select {DOC_COLUMNS}, (select count(*) from claims c where c.document_id = documents.id) as claims from documents "
+                   "where workspace_id = %s order by created_at, filename", w["id"])
+    for d in docs:
+        d["profile"] = {k: d["profile"].get(k) for k in ("state", "changes", "precedence", "unplaced_claims")}
+    answers = db.rows("select id, question, body, pinned, impact, created_at from answers where workspace_id = %s and status = 'done' and "
+                      "owner = any(%s) order by created_at", w["id"], [owner, "sample"])
+    newest = max((d["created_at"] for d in docs), default=None)
+    return {**{k: w[k] for k in ("id", "name", "note", "is_sample", "mine", "analysis", "analysis_note", "expires_at")},
+            "documents": docs, "findings": workspace.findings(w["id"]),
+            "answers": [{"id": a["id"], "question": a["question"], "pinned": a["pinned"], "impact": a["impact"],
+                         "older": bool(newest and a["created_at"] < newest), **a["body"]} for a in answers],
+            "busy": db.row("select count(*) as n from jobs where workspace_id = %s and status in ('queued', 'working') and kind <> "
+                           "'terms'", w["id"])["n"],
+            "can_undo": bool(db.row("select 1 from audit where workspace_id = %s and not undone and detail ? 'before' limit 1", w["id"])),
+            "can_redo": bool(db.row("select 1 from audit where workspace_id = %s and undone and detail ? 'before' limit 1", w["id"]))}
+
+
+@app.post("/api/workspaces/{ws_id}/delete", status_code=204)
+def delete_workspace(w: dict = Depends(editable)):
+    files = db.rows("select id from documents where workspace_id = %s", w["id"])
+    db.run("delete from workspaces where id = %s", w["id"])
+    for d in files:
+        ingest.file_of(d["id"]).unlink(missing_ok=True)
+
+
+@app.post("/api/workspaces/{ws_id}/rename", status_code=204)
+def rename(body: Named, w: dict = Depends(editable)):
+    db.run("update workspaces set name = %s where id = %s", " ".join(body.name.split()), w["id"])
+
+
+@app.post("/api/workspaces/{ws_id}/copy", status_code=201)
+def copy(w: dict = Depends(opened), owner: str = Depends(session)):
+    return {"id": workspace.copy(w["id"], owner, settings.retention_hours)}
+
+
+@app.post("/api/workspaces/{ws_id}/documents", status_code=201)
+async def upload(file: UploadFile = File(...), w: dict = Depends(editable), owner: str = Depends(session),
                  who: str = Depends(visitor)):
     limit = settings.max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)
@@ -135,92 +223,294 @@ async def upload(file: UploadFile = File(...), owner: str = Depends(session),
         raise HTTPException(415, "This file is not a PDF.")
 
     def save():
+        if db.row("select count(*) as n from documents where workspace_id = %s", w["id"])["n"] >= settings.max_documents:
+            raise HTTPException(409, f"A set can hold {settings.max_documents} documents.")
         if not db.spend(who, "upload", settings.visitor_uploads, settings.site_uploads):
-            raise HTTPException(429, "The daily upload limit has been reached. Please come back "
-                                     "tomorrow, or open one of the sample contracts.")
-        return ingest.submit(owner, Path(file.filename or "contract.pdf").name, data)
+            raise HTTPException(429, "The daily upload limit has been reached. Please come back tomorrow, or open a sample.")
+        return ingest.submit(w["id"], owner, Path(file.filename or "document.pdf").name, data)
 
     return {"id": await asyncio.to_thread(save)}
 
 
+# -- documents ----------------------------------------------------------------------------------
+
 @app.get("/api/documents/{doc_id}")
-def show(d: dict = Depends(document)):
-    pages = db.rows("select number, width, height, ocr from pages where document_id = %s "
-                    "order by number", d["id"])
-    terms = [r["body"] for r in db.rows("select body from terms where document_id = %s "
-                                        "order by position", d["id"])]
+def show_document(d: dict = Depends(document)):
+    ingest.want_terms(d)
+    pages = db.rows("select number, width, height, ocr, rotation, error from pages where document_id = %s order by number", d["id"])
+    terms = [r["body"] for r in db.rows("select body from terms where document_id = %s order by position", d["id"])]
     for t in terms:
         for q in t.get("quotes", []):
             q["text"] = d["text"][q["start"]:q["end"]]
-    answers = [] if d["is_sample"] else [
-        {"id": a["id"], "question": a["question"], **a["body"]} for a in db.rows(
-            "select id, question, body from answers where document_id = %s and status = 'done' "
-            "order by created_at", d["id"])]
-    return {**_card(d), "pages": pages, "terms": terms, "answers": answers}
+            q["document"] = str(d["id"])
+    outline = db.rows("select path[1] as title, min(start_char) as start, min(page) as page from chunks where document_id = %s and "
+                      "path <> '{}' group by 1 order by 2", d["id"])
+    status = db.row("select terms_status from documents where id = %s", d["id"])["terms_status"]
+    return {**{k: d[k] for k in DOC_COLUMNS.replace(" ", "").split(",") if k != "profile"}, "terms_status": status, "pages": pages,
+            "terms": terms, "outline": outline}
 
 
-@app.post("/api/documents/{doc_id}/delete", status_code=204)
-def delete(doc_id: UUID, owner: str = Depends(session)):
-    if db.run("delete from documents where id = %s and owner = %s and not is_sample", doc_id,
-              owner):
-        ingest.file_of(doc_id).unlink(missing_ok=True)
+@app.get("/api/documents/{doc_id}/pages/{number}")
+def page_words(number: int, d: dict = Depends(document)):
+    """Every word on a page with its place, for selecting text and drawing highlights."""
+    p = db.row("select lines from pages where document_id = %s and number = %s", d["id"], number)
+    if not p:
+        raise HTTPException(404, "No such page.")
+    return {"lines": [[[r[0], r[1], *r[2:], d["text"][r[0]:r[1]]] for r in runs] for _, _, runs in p["lines"]],
+            "cells": [c["box"] for c in db.rows("select box from cells where document_id = %s and page = %s", d["id"], number)]}
 
 
-@app.get("/api/documents/{doc_id}/pages/{number}.webp")
+@app.get("/api/documents/{doc_id}/pages/{number}/image.webp")
 def page_image(number: int, w: int = 1100, d: dict = Depends(document)):
     if not 1 <= number <= d["page_count"]:
         raise HTTPException(404, "No such page.")
-    width = 1600 if w > 1100 else 1100 if w > 400 else 260
+    width = next((x for x in (260, 800, 1100, 1600, 2400) if x >= w), 2400)
     return Response(render(ingest.file_of(d["id"]), number, width), media_type="image/webp",
                     headers={"Cache-Control": "private, max-age=3600"})
+
+
+@app.get("/api/documents/{doc_id}/find")
+def find(q: str, d: dict = Depends(document)):
+    return workspace.find(d, q[:200])
+
+
+@app.get("/api/documents/{doc_id}/compare/{other_id}")
+def compare(doc_id: UUID, other_id: UUID, owner: str = Depends(session)):
+    return workspace.compare(document(doc_id, owner), document(other_id, owner))
+
+
+@app.post("/api/documents/{doc_id}/delete", status_code=204)
+def delete(d: dict = Depends(document)):
+    if not d["mine"]:
+        raise HTTPException(403, "This is a shared sample. Make your own copy to change it.")
+    workspace.remove_document(d)
+
+
+class Flag(BaseModel):
+    value: bool
+
+
+@app.post("/api/documents/{doc_id}/authority", status_code=204)
+def authority(body: Flag, d: dict = Depends(document)):
+    if not d["mine"]:
+        raise HTTPException(403, "This is a shared sample. Make your own copy to change it.")
+    db.run("update documents set authoritative = %s where id = %s", body.value, d["id"])
+    conflicts.log_action(d["workspace_id"], None, "marked as authoritative" if body.value else "no longer authoritative",
+                         {"document": d["title"]})
+
+
+class Region(BaseModel):
+    page: int = Field(ge=1)
+    rect: list[float] = Field(min_length=4, max_length=4)
+    action: str = Field(pattern="^(text|explain|summarise|translate|table|similar|numbers|excel)$")
+    language: str = Field(default="English", max_length=30)
+
+
+@app.post("/api/documents/{doc_id}/region")
+def region(body: Region, d: dict = Depends(document), who: str = Depends(visitor)):
+    x0, y0, x1, y1 = (min(1.0, max(0.0, v)) for v in body.rect)
+    rect = [min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)]
+    page = db.row("select number, start_char, end_char, lines from pages where document_id = %s and number = %s", d["id"], body.page)
+    if not page or rect[2] - rect[0] < 0.005 or rect[3] - rect[1] < 0.003:
+        raise HTTPException(422, "Draw a larger box.")
+    path = ingest.file_of(d["id"])
+    if body.action in ("table", "numbers", "excel"):
+        rows = probe.region_table(path, body.page, rect)
+        if body.action == "excel":
+            if not rows:
+                raise HTTPException(422, "No table was found in this box.")
+            return Response(probe.spreadsheet(rows), headers={"Content-Disposition": 'attachment; filename="table.xlsx"'},
+                            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        return {"rows": rows, "markdown": probe.markdown(rows), "sums": probe.check_numbers(rows)}
+    text, span, from_picture = probe.region_text(d, path, page, rect)
+    out = {"text": text, "span": span, "from_picture": from_picture}
+    if not text or body.action == "text":
+        return out
+    if body.action == "similar":
+        return {**out, "items": probe.similar(ready(d["workspace_id"]), text, span)}
+    spend(who)
+    around = d["text"][max(page["start_char"], (span or {"start": page["start_char"]})["start"] - 1200):
+                       (span or {"end": page["start_char"]})["end"] + 1200]
+    try:
+        return {**out, "reply": probe.explain(body.action, text, around, d["title"], body.language)}
+    except llm.LLMError as e:
+        raise HTTPException(503, "The answer could not be completed. Please try again in a minute.") from e
+
+
+# -- findings -------------------------------------------------------------------------------------
+
+@app.get("/api/findings/{finding_id}")
+def show_finding(f: dict = Depends(finding)):
+    return {**f, **workspace.finding_detail(f)}
+
+
+class Review(BaseModel):
+    action: str = Field(pattern="^(confirm|exception|outdated|misread|dismiss|reopen|note|assign)$")
+    note: str = Field(default="", max_length=1000)
+    assignee: str = Field(default="", max_length=80)
+
+
+@app.post("/api/findings/{finding_id}/review")
+def review(body: Review, f: dict = Depends(finding)):
+    if not f["mine"]:
+        raise HTTPException(403, "This is a shared sample. Make your own copy to review its findings.")
+    workspace.review(f, body.action, body.note.strip(), body.assignee.strip())
+    return show_finding(workspace.findings(f["workspace_id"], f["id"])[0])
+
+
+@app.post("/api/workspaces/{ws_id}/undo")
+def undo(w: dict = Depends(editable), redo: bool = False):
+    return workspace.step_history(w["id"], redo) or {}
+
+
+@app.get("/api/workspaces/{ws_id}/cleared")
+def cleared(w: dict = Depends(opened)):
+    return workspace.cleared(w["id"])
+
+
+@app.get("/api/workspaces/{ws_id}/timeline")
+def timeline(w: dict = Depends(opened)):
+    return workspace.timeline(w["id"])
+
+
+class Without(BaseModel):
+    exclude: list[UUID] = Field(max_length=100)
+
+
+@app.post("/api/workspaces/{ws_id}/without")
+def without(body: Without, w: dict = Depends(opened)):
+    return conflicts.without(w["id"], {str(d) for d in body.exclude})
+
+
+@app.get("/api/workspaces/{ws_id}/history")
+def history(w: dict = Depends(opened)):
+    return db.rows("select a.id, a.action, a.detail, a.undone, a.created_at, f.title from audit a left join findings f on f.id = "
+                   "a.finding_id where a.workspace_id = %s order by a.id desc limit 100", w["id"])
+
+
+@app.get("/api/workspaces/{ws_id}/report.html")
+def report_html(w: dict = Depends(opened)):
+    r = HTMLResponse(report.html(w, conflicts.documents(w["id"])))
+    r.headers["Content-Security-Policy"] = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; frame-ancestors 'none'"
+    return r
+
+
+@app.get("/api/workspaces/{ws_id}/findings.csv")
+def report_csv(w: dict = Depends(opened)):
+    return Response(report.table(w), media_type="text/csv",
+                    headers={"Content-Disposition": 'attachment; filename="findings.csv"'})
+
+
+@app.get("/api/workspaces/{ws_id}/entities")
+def entities(w: dict = Depends(opened)):
+    return db.rows("select e.id, e.name, e.aliases, count(c.id) as claims, count(distinct c.document_id) as documents from entities e "
+                   "left join claims c on c.entity_id = e.id where e.workspace_id = %s group by e.id order by claims desc, e.name", w["id"])
+
+
+class Merge(BaseModel):
+    keep: int
+    drop: int
+
+
+@app.post("/api/workspaces/{ws_id}/entities/merge")
+def merge(body: Merge, w: dict = Depends(editable)):
+    if body.keep == body.drop or len(db.rows("select 1 from entities where workspace_id = %s and id = any(%s)", w["id"],
+                                             [body.keep, body.drop])) != 2:
+        raise HTTPException(422, "Choose two different names.")
+    workspace.merge_entities(w["id"], body.keep, body.drop)
+    return entities(w)
+
+
+class Split(BaseModel):
+    entity: int
+    alias: str = Field(max_length=120)
+
+
+@app.post("/api/workspaces/{ws_id}/entities/split")
+def split(body: Split, w: dict = Depends(editable)):
+    if not db.row("select 1 from entities where workspace_id = %s and id = %s and %s = any(aliases)", w["id"], body.entity, body.alias):
+        raise HTTPException(422, "That name is not part of this entry.")
+    workspace.split_entity(w["id"], body.entity, body.alias)
+    return entities(w)
+
+
+# -- questions --------------------------------------------------------------------------------------
+
+class Selected(BaseModel):
+    text: str = Field(min_length=3, max_length=1500)
+    origin: dict | None = None
+
+
+@app.post("/api/workspaces/{ws_id}/disagree")
+def disagree(body: Selected, w: dict = Depends(opened), who: str = Depends(visitor)):
+    origin = None
+    if body.origin:
+        try:
+            origin = {"document": str(UUID(str(body.origin["document"]))), "start": int(body.origin["start"]), "end": int(body.origin["end"])}
+        except (KeyError, ValueError, TypeError) as e:
+            raise HTTPException(422, "The selection could not be read.") from e
+    docs = ready(w["id"])
+    spend(who)
+    try:
+        return probe.disagree(docs, " ".join(body.text.split()), origin)
+    except llm.LLMError as e:
+        raise HTTPException(503, "The comparison could not be completed. Please try again in a minute.") from e
+
+
+class Pasted(BaseModel):
+    text: str = Field(min_length=8, max_length=4000)
+
+
+@app.post("/api/workspaces/{ws_id}/verify")
+def verify_text(body: Pasted, w: dict = Depends(opened), who: str = Depends(visitor)):
+    docs = ready(w["id"])
+    spend(who)
+    try:
+        return probe.check_text(docs, body.text)
+    except llm.LLMError as e:
+        raise HTTPException(503, "The check could not be completed. Please try again in a minute.") from e
+
+
+class Pin(BaseModel):
+    value: bool
+
+
+@app.post("/api/answers/{answer_id}/pin", status_code=204)
+def pin(answer_id: UUID, body: Pin, owner: str = Depends(session)):
+    db.run("update answers set pinned = %s where id = %s and owner = %s", body.value, answer_id, owner)
 
 
 class Ask(BaseModel):
     question: str = Field(min_length=3, max_length=500)
     previous: list[UUID] = Field(default=[], max_length=3)
+    scope: list[UUID] = Field(default=[], max_length=100)
 
 
-@app.post("/api/documents/{doc_id}/questions")
-def question(body: Ask, d: dict = Depends(document), who: str = Depends(visitor)):
-    if d["status"] != "ready":
-        raise HTTPException(409, "This contract is still being read.")
+@app.post("/api/workspaces/{ws_id}/questions")
+def question(body: Ask, w: dict = Depends(opened), who: str = Depends(visitor), owner: str = Depends(session)):
+    docs = ready(w["id"], body.scope)
     q = " ".join(body.question.split())
     history = []
     for a in body.previous:
-        r = db.row("select question, body from answers where id = %s and document_id = %s", a,
-                   d["id"])
+        r = db.row("select question, body from answers where id = %s and workspace_id = %s and owner = any(%s)", a, w["id"],
+                   [owner, "sample"])
         if r:
-            history.append({"question": r["question"], "answer": " ".join(
-                p["text"] for p in r["body"].get("points", []))})
-    # The same first question about the same contract has the same answer.
-    cached = None if history else db.row(
-        "select id, body from answers where document_id = %s and lower(question) = lower(%s) and "
-        "status = 'done' and not (body ? 'follow_up') order by created_at desc limit 1", d["id"], q)
-    if cached:
-        return StreamingResponse(iter([_sse("done", {"id": str(cached["id"]), "question": q,
-                                                     "cached": True, **cached["body"]})]),
-                                 media_type="text/event-stream")
-    if not db.spend(who, "question", settings.visitor_questions, settings.site_questions):
-        raise HTTPException(429, "The daily question limit has been reached. The key terms and "
-                                 "sample answers still work, and the limit resets at midnight UTC.")
+            history.append({"question": r["question"], "answer": " ".join(p["text"] for p in r["body"].get("points", []))})
+    scope = sorted(body.scope) if body.scope and len(docs) < len(conflicts.documents(w["id"])) else []
+    spend(who)
     events: queue.Queue = queue.Queue()
 
     def work() -> None:
-        row = db.row("insert into answers (document_id, question) values (%s, %s) returning id",
-                     d["id"], q)
+        row = db.row("insert into answers (workspace_id, owner, scope, question) values (%s, %s, %s, %s) returning id",
+                     w["id"], owner, scope, q)
         try:
-            out = Answerer(d, lambda kind, data: events.put((kind, data))).run(q, history)
-            if history:
-                out["follow_up"] = True
-            db.run("update answers set status = 'done', body = %s where id = %s", Jsonb(out),
-                   row["id"])
-            events.put(("done", {"id": str(row["id"]), "question": q, **out}))
+            out = Answerer(docs, lambda kind, data: events.put((kind, data))).run(q, history)
+            db.run("update answers set status = 'done', body = %s where id = %s", Jsonb(out), row["id"])
+            events.put(("done", {"id": str(row["id"]), "question": q, "pinned": False, "impact": [], "older": False, **out}))
         except Exception as e:  # noqa: BLE001
-            log.warning("question failed: %s: %s", type(e).__name__,
-                        e if isinstance(e, llm.LLMError) else "")
+            log.warning("question failed: %s: %s", type(e).__name__, e if isinstance(e, llm.LLMError) else "")
             db.run("update answers set status = 'failed' where id = %s", row["id"])
-            events.put(("failed", {"message": "The answer could not be completed. "
-                                              "Please try again in a minute."}))
+            events.put(("failed", {"message": "The answer could not be completed. Please try again in a minute."}))
         finally:
             events.put(None)
 
@@ -236,8 +526,7 @@ def question(body: Ask, d: dict = Depends(document), who: str = Depends(visitor)
                 return
             yield _sse(*item)
 
-    return StreamingResponse(stream(), media_type="text/event-stream",
-                             headers={"X-Accel-Buffering": "no"})
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"X-Accel-Buffering": "no"})
 
 
 def _sse(kind: str, data: dict) -> str:
@@ -247,7 +536,7 @@ def _sse(kind: str, data: dict) -> str:
 @app.get("/api/evals")
 def evals():
     out = {}
-    for name in ("retrieval", "answers", "adapter"):
+    for name in ("retrieval", "answers", "adapter", "conflicts"):
         p = RESULTS / f"{name}.json"
         out[name] = json.loads(p.read_text()) if p.exists() else None
     return out

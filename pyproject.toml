@@ -20,9 +20,9 @@ build-backend = "setuptools.build_meta"
 packages = ["clauselight"]
 package-data = { clauselight = ["adapter.npy"] }
 [tool.ruff]
-line-length = 122
+line-length = 120
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
-ignore = ["B008", "B905"]
+ignore = ["B008", "B905", "E501"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]

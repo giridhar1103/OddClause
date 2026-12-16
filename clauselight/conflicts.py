@@ -473,6 +473,10 @@ def save(workspace_id, g: list[dict], v: dict, old) -> bool:
     return True
 
 
+def amount(v: str) -> str:
+    return f"{float(v):,.2f}" if "." in v else f"{int(v):,}"
+
+
 def computed(workspace_id, docs: list[dict]) -> set:
     """Findings made by code alone. Returns documents that only repeat another one."""
     twins, made = set(), []
@@ -510,7 +514,7 @@ def computed(workspace_id, docs: list[dict]) -> set:
     for t in structure.wrong_totals(docs):
         d, unit = t["document"], "$" if t["unit"] == "USD" else ""
         made.append(("numerical discrepancy", "critical", f"sum:{d['id']}:{t['total']['start_char']}",
-                     f"Total says {unit}{float(t['stated']):,.2f}, rows add up to {unit}{float(t['added']):,.2f}",
+                     f"Total says {unit}{amount(t['stated'])}, rows add up to {unit}{amount(t['added'])}",
                      f"In {d['title']}, the \"{t['column']}\" column doesn't add up to its stated total.",
                      {"formula": " + ".join(t["inputs"]), "result": t["added"], "stated": t["stated"]},
                      [(d, t["total"]["start_char"], t["total"]["end_char"], "stated total", "conflicting")]

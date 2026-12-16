@@ -35,6 +35,7 @@ class Settings:
     max_upload_mb: int = _int("CLAUSELIGHT_MAX_UPLOAD_MB", 10)
     max_pages: int = _int("CLAUSELIGHT_MAX_PAGES", 80)
     max_ocr_pages: int = _int("CLAUSELIGHT_MAX_OCR_PAGES", 25)
+    max_documents: int = _int("CLAUSELIGHT_MAX_DOCUMENTS", 12)
     retention_hours: int = _int("CLAUSELIGHT_RETENTION_HOURS", 24)
     visitor_questions: int = _int("CLAUSELIGHT_VISITOR_QUESTIONS", 15)
     site_questions: int = _int("CLAUSELIGHT_SITE_QUESTIONS", 100)

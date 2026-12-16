@@ -119,6 +119,7 @@ create table if not exists answers (
 alter table answers alter column document_id drop not null;
 alter table answers add column if not exists workspace_id uuid references workspaces on delete cascade;
 alter table answers add column if not exists scope uuid[] not null default '{}';
+alter table answers add column if not exists owner text not null default '';
 alter table answers add column if not exists pinned boolean not null default false;
 alter table answers add column if not exists impact jsonb not null default '[]';
 create index if not exists answers_document on answers(document_id, created_at);
