@@ -1,6 +1,8 @@
-"""Two labelled folders used only for testing. Nothing in the detector was tuned on them.
+"""Labelled folders for testing the conflict detector.
 
-Every conflict and every trap was decided while writing the text, before the detector was run.
+`lease` and `equipment` were used while finishing the detector, and bugs they showed were fixed. `software`
+and `venue` were written after that and run once, so they are the ones reported. In all four, every conflict
+and trap was decided while writing the text.
 """
 
 from clauselight.folders import Folder
@@ -160,4 +162,138 @@ def equipment() -> Folder:
     ])
 
 
-FOLDERS = [lease, equipment]
+def software() -> Folder:
+    files = {
+        "Subscription Agreement.pdf": [
+            "# Subscription Agreement",
+            "This Agreement is made on April 14, 2026 between Orrin Analytics, Inc. (the \"Provider\") and Halvorsen Freight AS (the "
+            "\"Customer\") for the Orrin Dispatch service (the \"Service\").",
+            "## 1. Subscription",
+            "1.1 The subscription covers one hundred and fifty (150) named users.",
+            "1.2 The first term is thirty-six (36) months from May 1, 2026. It renews for twelve (12) months at a time unless a party "
+            "gives sixty (60) days written notice.",
+            "## 2. Fees",
+            "2.1 The annual fee is $54,000, invoiced once a year in advance and payable within thirty (30) days.",
+            "2.2 The Provider may not raise the fee during the first term.",
+            "## 3. Service",
+            "3.1 The Service will be available at least 99.5% of each month.",
+            "3.2 The Provider will answer critical support requests within one (1) hour, at any time of day.",
+            "## 4. Data",
+            "4.1 The Provider will delete Customer data within thirty (30) days after this Agreement ends.",
+            "4.2 The Provider may not use Customer data to train machine learning models.",
+            "## 5. Liability",
+            "5.1 Each party's total liability is limited to the fees paid in the twelve (12) months before the claim.",
+            "## 6. General",
+            "6.1 The documents apply in this order: this Agreement, the Data Processing Addendum, the Service Description.",
+            "6.2 Norwegian law governs this Agreement.",
+            "Signed on April 14, 2026 by both parties."],
+        "Data Processing Addendum.pdf": [
+            "# Data Processing Addendum",
+            "This Addendum is part of the Subscription Agreement dated April 14, 2026 between Orrin Analytics, Inc. and Halvorsen "
+            "Freight AS.",
+            "1. Personal data is stored in Norway and Sweden only.",
+            "2. The Provider will tell the Customer about a personal data breach within forty-eight (48) hours.",
+            "3. The Provider will delete personal data within ninety (90) days after the Subscription Agreement ends.",
+            "4. The Provider will give thirty (30) days notice before it engages a new subprocessor.",
+            "5. The Provider's liability under this Addendum is limited to twice the annual fee."],
+        "Service Description.pdf": [
+            "# Orrin Dispatch Service Description",
+            "Version 8, February 2026.",
+            "Availability target: 99.9% each month, not counting planned maintenance on Sundays from 02:00 to 06:00.",
+            "Support hours: weekdays from 08:00 to 17:00 Central European Time.",
+            "Customer data is kept in data centres in Norway, Sweden and the United States.",
+            "Usage data from all customers is used to improve the prediction models in the Service.",
+            "Backups are made every day and kept for thirty (30) days."],
+        "Quote 2291.pdf": [
+            "# Quote 2291",
+            "Orrin Analytics, Inc. for Halvorsen Freight AS, April 2, 2026. Valid for thirty (30) days.",
+            [["Item", "Amount per year"], ["Orrin Dispatch, 150 users", "$48,600"], ["Priority support", "$5,400"], ["Total", "$54,000"]],
+            "First term: three years. Prices rise by 5% each year.",
+            "Breach notice: two days."],
+    }
+    ag, dp, sd, qu = files
+    return Folder("Software subscription", "", files, conflicts=[
+        ("when data is deleted", {ag: "thirty (30) days after this Agreement ends", dp: "ninety (90) days after"}),
+        ("limit of liability", {ag: "fees paid in the twelve (12) months", dp: "twice the annual fee"}),
+        ("availability", {ag: "99.5%", sd: "99.9%"}),
+        ("support hours", {ag: "at any time of day", sd: "weekdays from 08:00 to 17:00"}),
+        ("where data is kept", {dp: "Norway and Sweden only", sd: "the United States"}),
+        ("training on customer data", {ag: "may not use Customer data to train", sd: "used to improve the prediction models"}),
+        ("price rises", {ag: "may not raise the fee", qu: "rise by 5% each year"}),
+    ], traps=[
+        {ag: "thirty-six (36) months", qu: "three years"},
+        {dp: "forty-eight (48) hours", qu: "two days"},
+        {ag: "$54,000", qu: "$48,600"},
+        {ag: "one hundred and fifty (150)", qu: "150 users"},
+        {ag: "payable within thirty (30) days", qu: "Valid for thirty (30) days"},
+        {ag: "thirty (30) days after this Agreement ends", sd: "kept for thirty (30) days"},
+        {ag: "sixty (60) days written notice", dp: "thirty (30) days notice"},
+    ])
+
+
+def venue() -> Folder:
+    files = {
+        "Venue Hire Agreement.pdf": [
+            "# Venue Hire Agreement",
+            "This Agreement is made on January 20, 2026 between Larkmoor Hall Trust (the \"Venue\") and Pell and Daughters Events (the "
+            "\"Organiser\") for a conference on September 18 and 19, 2026.",
+            "1. The hire fee is £14,200 for both days.",
+            "2. The Organiser has paid a deposit of £3,550. The rest is due sixty (60) days before the event.",
+            "3. No more than 320 people may be in the hall at one time.",
+            "4. Doors open at 08:00. The hall must be empty by 22:30.",
+            "5. Music must stop at 22:00.",
+            "6. If the Organiser cancels more than ninety (90) days before the event, the Venue keeps only the deposit. If it cancels later, "
+            "the full hire fee is payable.",
+            "7. Outside caterers may be used only with the Venue's written approval.",
+            "8. The Organiser will hold public liability insurance of at least £5,000,000.",
+            "9. The Venue provides 320 chairs and 40 tables at no extra cost.",
+            "Signed by both parties on January 20, 2026."],
+        "Catering Agreement.pdf": [
+            "# Catering Agreement",
+            "Made on March 11, 2026 between Pell and Daughters Events and Saffron Yard Catering Ltd for the conference at Larkmoor Hall on "
+            "September 18 and 19, 2026.",
+            "1. Saffron Yard will serve lunch and dinner for 360 guests on each day.",
+            "2. Dinner ends at 23:00 on both days.",
+            "3. The price is £38 per guest per day.",
+            "4. Final guest numbers are due fourteen (14) days before the event.",
+            "5. Saffron Yard holds public liability insurance of £10,000,000.",
+            "6. Cancellation more than thirty (30) days before the event is free of charge."],
+        "Venue Rules.pdf": [
+            "# Larkmoor Hall, Rules for Hirers",
+            "Issued in 2024.",
+            "Hirers must use a caterer from the Hall's approved list. Other caterers are not allowed.",
+            "Amplified music must end by 10 p.m.",
+            "Hirers must hold public liability insurance of at least £2,000,000.",
+            "Chairs are hired out at £2.50 each.",
+            "Vehicles may unload only at the east gate."],
+        "Event Plan.pdf": [
+            "# Event Plan, September Conference",
+            "Prepared by Pell and Daughters Events, July 6, 2026.",
+            "Dates: Friday 18 and Saturday 19 September 2026.",
+            "Balance to Larkmoor Hall: £10,650, to be paid by August 28, 2026.",
+            "Lunch and dinner each day by Saffron Yard.",
+            "The band plays from 20:30 to 21:45.",
+            "Deliveries arrive at the east gate from 07:00.",
+            [["Cost", "Budget"], ["Hall", "£14,200"], ["Catering", "£27,360"], ["Band", "£2,400"], ["Total", "£43,690"]]],
+    }
+    ve, ca, ru, pl = files
+    return Folder("Conference at Larkmoor Hall", "", files, conflicts=[
+        ("number of people", {ve: "No more than 320 people", ca: "360 guests"}),
+        ("when the evening ends", {ve: "empty by 22:30", ca: "Dinner ends at 23:00"}),
+        ("outside caterers", {ve: "only with the Venue's written approval", ru: "Other caterers are not allowed"}),
+        ("insurance the organiser needs", {ve: "£5,000,000", ru: "£2,000,000"}),
+        ("cost of chairs", {ve: "no extra cost", ru: "£2.50 each"}),
+        ("when the balance is due", {ve: "sixty (60) days before the event", pl: "August 28, 2026"}),
+        ("budget total", {pl: "£43,690"}),
+    ], traps=[
+        {ve: "Music must stop at 22:00", ru: "must end by 10 p.m."},
+        {ca: "£10,000,000", ve: "£5,000,000"},
+        {ve: "ninety (90) days before the event", ca: "thirty (30) days before the event"},
+        {ve: "£14,200", pl: "£10,650"},
+        {ca: "£38 per guest per day", pl: "£27,360"},
+        {ve: "Music must stop at 22:00", pl: "20:30 to 21:45"},
+        {ru: "east gate", pl: "east gate from 07:00"},
+    ])
+
+
+FOLDERS = [software, venue]
