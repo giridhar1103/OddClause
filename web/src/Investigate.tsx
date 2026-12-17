@@ -75,7 +75,7 @@ export function Investigate() {
         <button className="icon" onClick={() => step(false)} disabled={!s.space.can_undo || !s.space.mine} title="Undo (Ctrl Z)" aria-label="Undo the last decision"><Undo2 size={16} /></button>
         <button className="icon" onClick={() => step(true)} disabled={!s.space.can_redo || !s.space.mine} title="Redo" aria-label="Redo the last decision"><Redo2 size={16} /></button>
       </header>
-      {s.space.analysis === "working" || s.space.busy > 0 ? <p className="working" aria-live="polite">{s.space.analysis_note || "Reading the documents"}</p> : null}
+      {s.space.busy > 0 && <Progress />}
       {s.space.analysis === "failed" && <p className="error">{s.space.analysis_note}</p>}
       <div className="filters">
         {FILTERS.map((x) => {
@@ -105,6 +105,25 @@ export function Investigate() {
           <a href={`./api/workspaces/${s.space.id}/findings.csv`}><Download size={15} />Download findings as a spreadsheet</a>
         </div>
       )}
+    </div>
+  );
+}
+
+/** What is happening to each document while the set is being compared. */
+function Progress() {
+  const s = useStore();
+  const comparing = s.space.analysis === "working";
+  const read = s.space.documents.every((d) => d.status === "failed" || d.facts_status === "ready" || d.facts_status === "failed");
+  return (
+    <div className="steps-box" aria-live="polite">
+      <ul>
+        {s.space.documents.map((d) => {
+          const done = d.facts_status === "ready";
+          return <li key={d.id} data-done={done}><i />{d.filename}<small>{d.status === "failed" ? "could not be read" : done ? `${d.claims} statements` : d.status === "ready" ? "reading its statements" : d.stage.toLowerCase()}</small></li>;
+        })}
+        <li data-done={false} data-wait={!read}><i />{comparing && s.space.analysis_note ? s.space.analysis_note : "Compare the documents"}</li>
+      </ul>
+      <p className="small">Four short documents take about two minutes. Findings appear here as they are confirmed, and you can already ask questions about documents that have been read.</p>
     </div>
   );
 }

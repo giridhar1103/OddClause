@@ -119,3 +119,8 @@ textarea { font: inherit; width: 100%; border: 1px solid var(--edge); border-rad
 .dates time { font-size: 0.8125rem; color: var(--soft); } .dates b { font-weight: 600; } .dates button:hover b { text-decoration: underline; text-underline-offset: 3px; }
 .tracks li { border-top: 1px solid var(--line); padding: 12px 0; } .tracks div { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .tracks span { display: grid; font-size: 0.8125rem; font-weight: 600; border-top: 3px solid var(--tone, var(--gray)); background: var(--desk); padding: 5px 10px; } .tracks span small { font-weight: 400; font-size: 0.75rem; }
+
+/* progress */
+.steps-box { border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; margin-bottom: 16px; display: grid; gap: 10px; }
+.steps-box li { display: grid; grid-template-columns: 16px 1fr auto; gap: 8px; align-items: baseline; padding: 3px 0; overflow-wrap: anywhere; } .steps-box li small { text-align: right; }
+.steps-box i { width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--blue); animation: breathe 0.9s ease-in-out infinite alternate; } .steps-box [data-done="true"] i { background: var(--green); border-color: var(--green); animation: none; } .steps-box [data-wait="true"] i { border-color: var(--edge); animation: none; } .steps-box [data-wait="true"] { color: var(--soft); }
