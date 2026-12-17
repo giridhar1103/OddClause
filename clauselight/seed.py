@@ -5,6 +5,7 @@
 """
 
 import sys
+import time
 from pathlib import Path
 
 from huggingface_hub import hf_hub_download
@@ -43,6 +44,10 @@ def load(name: str, note: str, files: list[tuple[str, bytes]]):
     for file, data in files:
         ingest.submit(ws, "sample", file, data, sample=True)
     ingest.drain()
+    # A running server may have taken some of the jobs, so wait for those too.
+    while db.row("select 1 from jobs where workspace_id = %s and status in ('queued', 'working') limit 1", ws):
+        ingest.drain()
+        time.sleep(1)
     if len(files) < 3:
         # The checklist is made for whole contracts. A folder of short papers has little to fill in.
         for d in db.rows("select * from documents where workspace_id = %s", ws):
