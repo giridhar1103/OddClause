@@ -100,14 +100,27 @@ export interface DocDetail extends Doc {
 export interface Space {
   id: string; name: string; note: string; is_sample: boolean; mine: boolean;
   analysis: "idle" | "working" | "ready" | "failed"; analysis_note: string; expires_at: string | null;
-  documents: Doc[]; findings: Finding[]; answers: Answer[]; busy: number; can_undo: boolean; can_redo: boolean;
+  documents: Doc[]; findings: Finding[]; answers: Answer[]; pipeline: Pipeline; busy: number; can_undo: boolean; can_redo: boolean;
 }
 export interface SpaceCard {
   id: string; name: string; note: string; is_sample: boolean; documents: number; pages: number; open: number;
   cover: string | null; expires_at: string | null; analysis: string;
 }
 export interface Info {
-  model: string; max_mb: number; max_pages: number; max_documents: number; retention_hours: number; questions_left: number;
+  model: string; screen_model: string; max_mb: number; max_pages: number; max_documents: number; retention_hours: number; allowance: Allowance;
+}
+export interface Allowance {
+  analyses: { used: number; limit: number }; questions: { used: number; limit: number }; tokens: { used: number; limit: number }; closed: boolean;
+}
+export type BlockType = "heading" | "paragraph" | "list" | "table" | "figure";
+export interface Block { type: BlockType; box: Rect; rows?: number; cols?: number }
+export interface PageData { lines: Word[][]; blocks: Block[] }
+/** One stage of the pipeline, added up over documents: time, items in, items kept and model tokens. */
+export interface Stage { ms: number; n: number; kept: number | null; tokens_in: number; tokens_out: number; detail: Record<string, number | string>[] }
+export type StageName = "parse" | "chunk" | "embed" | "extract" | "nli" | "screen" | "check";
+export type Pipeline = Partial<Record<StageName, Stage>>;
+export interface ProgressData {
+  analysis: Space["analysis"]; analysis_note: string; documents: Partial<Doc>[]; pipeline: Pipeline; findings: number; busy: number; allowance: Allowance;
 }
 export type Word = [number, number, number, number, number, number, string];
 export interface Probe {
@@ -131,9 +144,10 @@ export interface TimelineData {
 }
 export interface Change { a: Quote; b: Quote }
 export interface RegionReply {
-  text?: string; reply?: string; rows?: string[][]; markdown?: string; from_picture?: boolean;
+  rect?: Rect; blocks?: BlockType[]; numeric?: boolean[] | null; has_total?: boolean;
+  text?: string; reply?: string; rows?: string[][] | null; markdown?: string | null; from_picture?: boolean;
   span?: { document: string; start: number; end: number } | null;
-  sums?: { column: string; stated: string; added: string; formula: string }[];
+  sums?: { column: string; stated: string; added: string; formula: string }[] | null;
   items?: (Quote & { title: string; text: string })[];
 }
 
@@ -150,7 +164,7 @@ async function call<T>(path: string, body?: unknown): Promise<T> {
     const d = await r.json().catch(() => null);
     throw new Error(typeof d?.detail === "string" ? d.detail : "Something went wrong. Please try again.");
   }
-  return r.status === 204 ? (undefined as T) : r.json();
+  return r.status === 204 || r.status === 202 ? (undefined as T) : r.json();
 }
 
 const seen = new Map<string, Promise<unknown>>();
@@ -172,21 +186,31 @@ export const api = {
   copy: (id: string) => call<{ id: string }>(`workspaces/${id}/copy`, {}),
   rename: (id: string, name: string) => call<void>(`workspaces/${id}/rename`, { name }),
   removeSpace: (id: string) => call<void>(`workspaces/${id}/delete`, {}),
-  upload(id: string, file: File, info: Info | null) {
+  progress: (id: string) => call<ProgressData>(`workspaces/${id}/progress`),
+  terms: (id: string) => call<void>(`documents/${id}/terms`, {}),
+  /** `at` of `of` files, so the server compares the set once, when the last one is in. */
+  upload(id: string, file: File, info: Info | null, at = 0, of = 1) {
     if (info && file.size > info.max_mb * 1024 * 1024)
       return Promise.reject(new Error(`${file.name} is over the ${info.max_mb} MB limit.`));
     const body = new FormData();
     body.append("file", file);
-    return call<{ id: string }>(`workspaces/${id}/documents`, body);
+    return call<{ id: string }>(`workspaces/${id}/documents?more=${at > 0}&left=${of - at - 1}`, body);
   },
   doc: (id: string) => call<DocDetail>(`documents/${id}`),
-  words: (id: string, page: number) => once<{ lines: Word[][]; cells: Rect[] }>(`documents/${id}/pages/${page}`),
+  words: (id: string, page: number) => once<PageData>(`documents/${id}/pages/${page}`),
   removeDoc: (id: string) => call<void>(`documents/${id}/delete`, {}),
   authority: (id: string, value: boolean) => call<void>(`documents/${id}/authority`, { value }),
   find: (id: string, q: string) => call<Quote[]>(`documents/${id}/find?q=${encodeURIComponent(q)}`),
   compare: (a: string, b: string) => call<{ likeness: number; changes: Change[] }>(`documents/${a}/compare/${b}`),
-  region: (id: string, body: { page: number; rect: Rect; action: string; language?: string }) =>
+  region: (id: string, body: { page: number; rect: Rect; action: string; language?: string; snap?: boolean }) =>
     call<RegionReply>(`documents/${id}/region`, body),
+  async excel(id: string, body: { page: number; rect: Rect; snap: boolean }) {
+    const r = await fetch(`./api/documents/${id}/region`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, action: "excel" }),
+    });
+    if (!r.ok) throw new Error((await r.json()).detail);
+    return r.blob();
+  },
   finding: (id: string) => call<FindingDetail>(`findings/${id}`),
   review: (id: string, action: string, note = "", assignee = "") =>
     call<FindingDetail>(`findings/${id}/review`, { action, note, assignee }),

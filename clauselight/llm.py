@@ -26,6 +26,7 @@ from pathlib import Path
 
 import httpx
 
+from . import runs
 from .config import settings
 
 _slots = threading.BoundedSemaphore(int(os.environ.get("CLAUSELIGHT_LLM_CONCURRENCY", "3")))
@@ -59,7 +60,11 @@ def _chain(role: str) -> list[dict]:
 
 
 def label(role: str) -> str:
-    p = _chain(role)[0]
+    """The name shown to visitors. Empty when no provider is set up."""
+    try:
+        p = _chain(role)[0]
+    except LLMError:
+        return ""
     return p.get("label", p.get("model", ""))
 
 
@@ -124,8 +129,8 @@ def _command(p: dict, system: str, prompt: str, schema: dict) -> tuple[str, int,
     if d.get("is_error"):
         raise LLMError(f"runtime error: {d.get('subtype')}")
     u = d.get("usage") or {}
-    tin = sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens",
-                                      "cache_read_input_tokens"))
+    # Cached input is re-read at a small fraction of the price and is left out of the count.
+    tin = sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens"))
     structured = d.get("structured_output")
     return (json.dumps(structured) if structured else d.get("result", ""), tin,
             u.get("output_tokens", 0))
@@ -149,15 +154,19 @@ def _parse(text: str, schema: dict) -> dict:
 
 
 def ask(role: str, system: str, prompt: str, schema: dict) -> Reply:
-    prompt += ("\n\nReply with one JSON object matching this schema and nothing else:\n"
-               + json.dumps(schema))
     last: Exception | None = None
+    plain = prompt
     for p in _chain(role):
+        # Sending the schema twice costs tokens on every call, so it is only written out for providers that
+        # can't enforce one.
+        prompt = plain if p.get("enforces_schema") else (
+            f"{plain}\n\nReply with one JSON object matching this schema and nothing else:\n{json.dumps(schema)}")
         for attempt in range(2):
             t0 = time.perf_counter()
             try:
                 with _slots:
                     text, tin, tout = _TYPES[p["type"]](p, system, prompt, schema)
+                runs.spent(tin + tout)
                 return Reply(_parse(text, schema), p.get("label", p.get("model", "")),
                              round((time.perf_counter() - t0) * 1000), tin, tout)
             except (LLMError, httpx.HTTPError, KeyError) as e:

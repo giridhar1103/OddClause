@@ -34,10 +34,16 @@ function Layout() {
     return () => window.removeEventListener("keydown", key);
   }, []);
   const resize = (e: React.PointerEvent) => {
+    e.preventDefault();
     const from = e.clientX;
-    const width = s.prefs.panel;
-    const move = (m: PointerEvent) => s.setPrefs({ panel: Math.min(Math.max(340, width + m.clientX - from), window.innerWidth * 0.6) });
-    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+    const frame = (e.currentTarget as HTMLElement).closest<HTMLElement>(".app")!;
+    let width = s.prefs.panel;
+    // The width is written straight to the page while dragging, and saved once at the end.
+    const move = (m: PointerEvent) => {
+      width = Math.min(Math.max(340, s.prefs.panel + m.clientX - from), window.innerWidth * 0.6);
+      frame.style.setProperty("--panel", `${width}px`);
+    };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); s.setPrefs({ panel: width }); };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", up);
   };

@@ -120,12 +120,13 @@ def test_a_sample_can_be_read_and_copied_but_not_changed(clients, files):
 
     copy = other.post(f"/api/workspaces/{ws}/copy", json={}).json()["id"]
     w = other.get(f"/api/workspaces/{copy}").json()
-    assert w["mine"] and len(w["documents"]) == 2 and w["findings"][0]["title"] == "30 or 45 days"
+    assert w["mine"] and len(w["documents"]) == 2 
+    mine_again = next(x for x in w["findings"] if x["title"] == "30 or 45 days")
     new = {d["id"] for d in w["documents"]}
     keys = [r["attribute"] for r in db.rows("select attribute from findings where workspace_id = %s", copy)]
     assert not any(a in k or b in k for k in keys)
-    assert new.isdisjoint({a, b}) and {q["document"] for q in w["findings"][0]["sources"]} == new
-    assert other.post(f"/api/findings/{w['findings'][0]['id']}/review", json={"action": "dismiss"}).json()["review"] == "dismissed"
+    assert new.isdisjoint({a, b}) and {q["document"] for q in mine_again["sources"]} == new
+    assert other.post(f"/api/findings/{mine_again['id']}/review", json={"action": "dismiss"}).json()["review"] == "dismissed"
     assert other.get(f"/api/findings/{f}").json()["review"] == "open"
     # Deleting the copy leaves the sample's files alone.
     other.post(f"/api/workspaces/{copy}/delete")
@@ -170,6 +171,7 @@ def test_deleting_a_document_removes_what_depended_on_it(clients, files):
     w = mine.get(f"/api/workspaces/{ws}").json()
     assert [d["id"] for d in w["documents"]] == [a] and len(w["answers"]) == 1
     assert not [f for f in w["findings"] if f["title"] == "30 or 45 days"]
+    time.sleep(0.5)
     assert not ingest.file_of(b).exists() and not (ingest.settings.data / "pages" / b).exists()
     assert mine.get(f"/api/documents/{b}").status_code == 404
 
@@ -200,8 +202,10 @@ def test_text_and_tables_in_a_drawn_box(clients, files):
     wait(mine, ws)
     words = [w for line in mine.get(f"/api/documents/{doc}/pages/1").json()["lines"] for w in line]
     w = next(w for w in words if w[6] == "sixty")
-    r = mine.post(f"/api/documents/{doc}/region", json={"page": 1, "rect": w[2:6], "action": "text"}).json()
+    r = mine.post(f"/api/documents/{doc}/region", json={"page": 1, "rect": w[2:6], "action": "text", "snap": False}).json()
     assert r["text"] == "sixty" and r["span"]["start"] == w[0]
+    whole = mine.post(f"/api/documents/{doc}/region", json={"page": 1, "rect": w[2:6], "action": "text"}).json()
+    assert "sixty" in whole["text"] and len(whole["text"]) > 40 and whole["blocks"]
     assert mine.post(f"/api/documents/{doc}/region", json={"page": 1, "rect": [0, 0, 0, 0], "action": "text"}).status_code == 422
 
 
@@ -222,3 +226,19 @@ def test_mcp_needs_a_valid_link(clients):
     r = mine.post(path, json=call, headers=head)
     assert r.status_code == 200
     assert {t["name"] for t in r.json()["result"]["tools"]} >= {"search_documents", "list_conflicts"}
+
+
+def test_daily_allowance_is_shown_and_enforced(clients, files, monkeypatch):
+    from dataclasses import replace
+
+    from clauselight import api
+
+    mine, _ = clients
+    before = mine.get("/api/info").json()["allowance"]["analyses"]
+    ws, _ = new_set(mine, *files)
+    used = mine.get("/api/info").json()["allowance"]["analyses"]["used"] - before["used"]
+    assert 1 <= used <= len(files)
+    wait(mine, ws)
+    monkeypatch.setattr(api, "settings", replace(api.settings, visitor_questions=0))
+    r = mine.post(f"/api/workspaces/{ws}/verify", json={"text": "It lasts two years."})
+    assert r.status_code == 429 and "resets" in r.json()["detail"]

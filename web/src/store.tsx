@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { type Answer, api, type Doc, type Finding, type Info, type Quote, type Rect, type Space, type Stance } from "./api";
 
 /** What a highlight means. Each kind has its own colour and its own line style. */
@@ -34,8 +34,7 @@ interface Store {
   task: Task | null;
   setTask: (t: Task | null) => void;
   uses: Use[];
-  hover: { answer: string; point: number } | null;
-  setHover: (h: { answer: string; point: number } | null) => void;
+  recount: () => void;
   prefs: Prefs;
   setPrefs: (p: Partial<Prefs>) => void;
   say: (text: string) => void;
@@ -43,6 +42,19 @@ interface Store {
   setMobilePages: (v: boolean) => void;
 }
 export interface Prefs { spotlight: boolean; strength: number; dark: boolean; support: boolean; sync: boolean; panel: number }
+
+// Pointing at a page changes this many times a second, so it lives outside React's tree and only the
+// answer being pointed at renders again.
+type Hover = { answer: string; point: number } | null;
+let hover: Hover = null;
+const listeners = new Set<() => void>();
+export function setHover(h: Hover) {
+  if (h?.answer === hover?.answer && h?.point === hover?.point) return;
+  hover = h;
+  listeners.forEach((f) => f());
+}
+const listen = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+export const useHovered = (answer: string) => useSyncExternalStore(listen, () => (hover?.answer === answer ? hover.point : -1));
 
 const Ctx = createContext<Store | null>(null);
 export const useStore = () => useContext(Ctx)!;
@@ -67,7 +79,6 @@ export function Provider({ id, view, item, children }: { id: string; view: strin
   const [panes, setPanes] = useState<Pane[]>([]);
   const [tabs, setTabs] = useState<string[]>([]);
   const [task, setTask] = useState<Task | null>(null);
-  const [hover, setHover] = useState<Store["hover"]>(null);
   const [prefs, setPrefsState] = useState(readPrefs);
   const [toast, setToast] = useState("");
   const [mobilePages, setMobilePages] = useState(false);
@@ -81,16 +92,36 @@ export function Provider({ id, view, item, children }: { id: string; view: strin
       setError((e as Error).message);
     }
   }, [id]);
+  const recount = useCallback(() => { api.info().then(setInfo).catch(() => {}); }, []);
   useEffect(() => {
     refresh();
-    api.info().then(setInfo).catch(() => {});
-  }, [refresh]);
-  // Work in progress is polled. A finished set is left alone.
+    recount();
+  }, [refresh, recount]);
+  // Work in progress is polled through a small status call. The whole set is fetched again only when a
+  // document or finding has arrived. A finished set is left alone.
+  const busy = Boolean(space?.busy);
+  const latest = useRef(space);
+  latest.current = space;
   useEffect(() => {
-    if (!space?.busy) return;
-    const t = window.setTimeout(refresh, 1300);
-    return () => window.clearTimeout(t);
-  }, [space, refresh]);
+    if (!busy) return;
+    let timer = 0;
+    let gone = false;
+    const look = async () => {
+      try {
+        const p = await api.progress(id);
+        if (gone) return;
+        const now = latest.current!;
+        const ready = (ds: { status?: string }[]) => ds.filter((d) => d.status === "ready" || d.status === "failed").length;
+        if (!p.busy || p.findings !== now.findings.length || ready(p.documents) !== ready(now.documents) || p.documents.length !== now.documents.length) await refresh();
+        else setSpace((s) => s && { ...s, busy: p.busy, analysis: p.analysis, analysis_note: p.analysis_note, pipeline: p.pipeline,
+          documents: s.documents.map((d) => ({ ...d, ...p.documents.find((x) => x.id === d.id) })) });
+        setInfo((i) => i && { ...i, allowance: p.allowance });
+      } catch { /* the next look may work */ }
+      if (!gone) timer = window.setTimeout(look, 900);
+    };
+    timer = window.setTimeout(look, 350);
+    return () => { gone = true; window.clearTimeout(timer); };
+  }, [busy, id, refresh]);
   useEffect(() => {
     document.documentElement.dataset.theme = prefs.dark ? "dark" : "light";
     localStorage.setItem("clauselight", JSON.stringify(prefs));
@@ -160,7 +191,7 @@ export function Provider({ id, view, item, children }: { id: string; view: strin
   }, [space]);
 
   const value: Store | null = space && {
-    space, info, refresh, panes, tabs, open, openDoc, openBoth, closeTab, single, split, view, item, task, setTask, uses, hover, setHover,
+    space, info, refresh, panes, tabs, open, openDoc, openBoth, closeTab, single, split, view, item, task, setTask, uses, recount,
     prefs, mobilePages, setMobilePages,
     patch: (f) => setSpace((s) => s && f(s)),
     doc: (d) => space.documents.find((x) => x.id === d),

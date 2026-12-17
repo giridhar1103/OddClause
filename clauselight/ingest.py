@@ -16,15 +16,15 @@ from pathlib import Path
 import psycopg
 from psycopg.types.json import Jsonb
 
-from . import claims, conflicts, db, llm, models, terms
+from . import claims, conflicts, db, llm, models, runs, terms
 from .chunking import clause, contextual
 from .config import settings
 from .pdf import PdfError, parse, render
 from .tracing import step
 
 log = logging.getLogger(__name__)
-KINDS = {"read": ["ingest"], "claims": ["claims", "terms"], "compare": ["analyse"]}
-THREADS = {"read": 1, "claims": 3, "compare": 2}
+KINDS = {"read": ["ingest"], "compare": ["analyse", "terms"]}
+THREADS = {"read": 1, "compare": 3}
 _wake = {lane: threading.Event() for lane in KINDS}
 ATTEMPTS = 4
 
@@ -40,8 +40,23 @@ def picture_of(document_id, page: int, width: int) -> bytes:
         data = render(file_of(document_id), page, width)
         kept.parent.mkdir(parents=True, exist_ok=True)
         kept.write_bytes(data)
+        if not file_of(document_id).exists():
+            # The document was deleted while its page was being drawn, so nothing of it may stay behind.
+            shutil.rmtree(kept.parent, ignore_errors=True)
         return data
     return kept.read_bytes()
+
+
+def draw_ahead(document_id, pages: int) -> None:
+    """Render pages before anyone scrolls to them, one at a time so reading other files comes first."""
+    def work() -> None:
+        for width in (260, 1100):
+            for n in range(1, pages + 1):
+                try:
+                    picture_of(document_id, n, width)
+                except Exception:  # noqa: BLE001
+                    return  # Deleted meanwhile, or unreadable. The page is drawn on request instead.
+    threading.Thread(target=work, daemon=True, name="draw").start()
 
 
 def forget(document_id) -> None:
@@ -92,9 +107,9 @@ def process(doc: dict) -> None:
             cur.execute("delete from chunks where document_id = %s", (doc_id,))
             cur.execute("delete from cells where document_id = %s", (doc_id,))
             cur.executemany(
-                "insert into pages values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                "insert into pages values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 [(doc_id, p.number, p.width, p.height, p.start, p.end, p.ocr,
-                  Jsonb([[ln.start, ln.end, ln.runs] for ln in p.lines]), p.rotation, p.error)
+                  Jsonb([[ln.start, ln.end, ln.runs] for ln in p.lines]), p.rotation, p.error, Jsonb(p.figures))
                  for p in parsed.pages])
             cur.executemany(
                 "insert into cells values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
@@ -114,6 +129,12 @@ def process(doc: dict) -> None:
                 (len(parsed.pages), parsed.ocr_pages, len(chunks), parsed.text, title,
                  Jsonb(timings), doc_id))
         info.update(pages=len(parsed.pages), chunks=len(chunks), ocr_pages=parsed.ocr_pages)
+    now = time.perf_counter()
+    ws = doc["workspace_id"]
+    runs.record(ws, "parse", now - timings["read"] / 1000, n=len(parsed.pages), document_id=doc_id, words=sum(len(ln.runs) for p in
+                parsed.pages for ln in p.lines), cells=len(parsed.cells), ocr=parsed.ocr_pages)
+    runs.record(ws, "chunk", now - timings["split"] / 1000, n=len(chunks), document_id=doc_id)
+    runs.record(ws, "embed", now - timings["embed"] / 1000, n=len(chunks), document_id=doc_id, dimensions=384)
 
 
 def submit(workspace_id, owner: str, filename: str, data: bytes, sample: bool = False):
@@ -140,19 +161,28 @@ def _ingest(job: dict) -> None:
         # Trying again won't help, so the reader is told why instead.
         db.run("update documents set status = 'failed', error = %s where id = %s", str(e), doc["id"])
     else:
-        db.enqueue("claims", job["workspace_id"], doc["id"])
-    # The rest of the set can still be analysed without this file.
-    db.enqueue("analyse", job["workspace_id"], delay=2)
-    _wake["claims"].set()
+        doc = db.row("select * from documents where id = %s", doc["id"])
+        claims.extract(doc)
+        draw_ahead(doc["id"], doc["page_count"])
+    if not _reading(job):
+        db.enqueue("analyse", job["workspace_id"])
+        _wake["compare"].set()
 
 
-def _claims(job: dict) -> None:
-    doc = db.row("update documents set facts_status = 'working' where id = %s returning *", job["document_id"])
-    claims.extract(doc)
-    db.enqueue("analyse", job["workspace_id"], delay=2)
+def _reading(job: dict) -> int:
+    """How many other files in this set are still being read. The last one to finish starts the comparison."""
+    return db.row("select count(*) as n from jobs where workspace_id = %s and id <> %s and kind = 'ingest' and status in "
+                  "('queued', 'working')", job["workspace_id"], job["id"])["n"]
+
+
+def _expecting(ws) -> bool:
+    """Whether the browser is still sending files. It gets a minute per file, in case the tab was closed."""
+    return bool(db.row("select 1 from workspaces w where id = %s and awaiting > 0 and exists (select 1 from documents where workspace_id "
+                       "= w.id and created_at > now() - interval '1 minute')", ws))
 
 
 def _terms(job: dict) -> None:
+    runs.visitor.set(db.row("select visitor from workspaces where id = %s", job["workspace_id"])["visitor"])
     doc = db.row("update documents set terms_status = 'working' where id = %s returning id, title, text",
                  job["document_id"])
     terms.extract(doc)
@@ -160,12 +190,11 @@ def _terms(job: dict) -> None:
 
 def _analyse(job: dict) -> None:
     ws = job["workspace_id"]
-    busy = db.row("select count(*) as n from jobs where workspace_id = %s and id <> %s and (kind in ('ingest', 'claims') and "
-                  "status in ('queued', 'working') or kind = 'analyse' and status = 'working')", ws, job["id"])["n"]
-    if busy:
-        # The last file to finish starts the analysis, so a batch is compared once, not once per file.
-        db.enqueue("analyse", ws, delay=5)
+    running = db.row("select 1 from jobs where workspace_id = %s and id <> %s and kind = 'analyse' and status = 'working'", ws, job["id"])
+    if _reading(job) or running or _expecting(ws):
+        db.enqueue("analyse", ws, delay=3)
         return
+    runs.visitor.set(db.row("select visitor from workspaces where id = %s", ws)["visitor"])
     fresh = {d["id"] for d in conflicts.documents(ws) if not d["analyzed"]}
 
     def note(text: str) -> None:
@@ -178,7 +207,7 @@ def _analyse(job: dict) -> None:
     db.run("update workspaces set analysis = 'ready' where id = %s", ws)
 
 
-_RUN = {"ingest": _ingest, "claims": _claims, "terms": _terms, "analyse": _analyse}
+_RUN = {"ingest": _ingest, "terms": _terms, "analyse": _analyse}
 
 
 def run_next(lane: str) -> bool:
@@ -210,9 +239,6 @@ def _give_up(job: dict) -> None:
     if job["kind"] == "ingest":
         db.run("update documents set status = 'failed', error = 'Something went wrong while reading this file. "
                "Please try again.' where id = %s", doc)
-    elif job["kind"] == "claims":
-        db.run("update documents set facts_status = 'failed' where id = %s", doc)
-        db.enqueue("analyse", ws)
     elif job["kind"] == "terms":
         db.run("update documents set terms_status = 'failed' where id = %s", doc)
     else:
@@ -225,7 +251,7 @@ def want_terms(doc: dict) -> None:
     if doc["status"] == "ready" and doc["terms_status"] == "waiting":
         db.run("update documents set terms_status = 'working' where id = %s", doc["id"])
         db.enqueue("terms", doc["workspace_id"], doc["id"])
-        _wake["claims"].set()
+        _wake["compare"].set()
 
 
 def purge() -> None:

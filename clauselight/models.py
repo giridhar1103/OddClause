@@ -17,6 +17,7 @@ from .config import settings
 
 EMBED_REPO, EMBED_FILE = "Xenova/bge-small-en-v1.5", "onnx/model_quantized.onnx"
 RERANK_REPO, RERANK_FILE = "cross-encoder/ettin-reranker-17m-v1", "onnx/model_quint8_avx2.onnx"
+NLI_REPO, NLI_FILE = "cross-encoder/nli-deberta-v3-xsmall", "onnx/model_quint8_avx2.onnx"
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 DIM = 384
 # Trained on lawyer-labelled contract clauses by evals/adapter.py. Applied to questions only.
@@ -114,6 +115,28 @@ class Reranker(_Onnx):
 
 
 _erf = np.vectorize(math.erf, otypes=[np.float32])
+
+
+class Contradiction(_Onnx):
+    """DeBERTa-v3 trained on natural language inference. Scores how likely two sentences contradict."""
+
+    def __init__(self, repo: str = NLI_REPO, file: str = NLI_FILE):
+        super().__init__(repo, file, 160)
+
+    def scores(self, pairs: list[tuple[str, str]], batch: int = 16) -> np.ndarray:
+        out = np.zeros(len(pairs), dtype=np.float32)
+        order = sorted(range(len(pairs)), key=lambda i: len(pairs[i][0]) + len(pairs[i][1]))
+        for at in range(0, len(order), batch):
+            idx = order[at:at + batch]
+            z = self.run([pairs[i] for i in idx])
+            z = np.exp(z - z.max(axis=1, keepdims=True))
+            out[idx] = z[:, 0] / z.sum(axis=1)
+        return out
+
+
+@lru_cache(1)
+def contradiction() -> Contradiction:
+    return Contradiction()
 
 
 @lru_cache(1)

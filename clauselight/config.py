@@ -37,10 +37,16 @@ class Settings:
     max_ocr_pages: int = _int("CLAUSELIGHT_MAX_OCR_PAGES", 25)
     max_documents: int = _int("CLAUSELIGHT_MAX_DOCUMENTS", 12)
     retention_hours: int = _int("CLAUSELIGHT_RETENTION_HOURS", 24)
-    visitor_questions: int = _int("CLAUSELIGHT_VISITOR_QUESTIONS", 15)
-    site_questions: int = _int("CLAUSELIGHT_SITE_QUESTIONS", 100)
-    visitor_uploads: int = _int("CLAUSELIGHT_VISITOR_UPLOADS", 5)
-    site_uploads: int = _int("CLAUSELIGHT_SITE_UPLOADS", 50)
+    # What one visitor and the whole site may use in a day. Tokens are the real cost; the counts keep it
+    # easy to understand.
+    visitor_questions: int = _int("CLAUSELIGHT_VISITOR_QUESTIONS", 12)
+    site_questions: int = _int("CLAUSELIGHT_SITE_QUESTIONS", 80)
+    visitor_analyses: int = _int("CLAUSELIGHT_VISITOR_ANALYSES", 4)
+    site_analyses: int = _int("CLAUSELIGHT_SITE_ANALYSES", 25)
+    visitor_tokens: int = _int("CLAUSELIGHT_VISITOR_TOKENS", 120_000)
+    site_tokens: int = _int("CLAUSELIGHT_SITE_TOKENS", 900_000)
+    visitor_uploads: int = _int("CLAUSELIGHT_VISITOR_UPLOADS", 24)
+    site_uploads: int = _int("CLAUSELIGHT_SITE_UPLOADS", 150)
 
 
 settings = Settings()

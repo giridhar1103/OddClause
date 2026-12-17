@@ -116,8 +116,6 @@ def remove_document(doc: dict) -> None:
         if any(q.get("document") == did for p in a["body"].get("points", []) for q in p["quotes"]) \
                 or any(p.get("document") == did for p in a["body"].get("passages", [])):
             db.run("delete from answers where id = %s", a["id"])
-    db.run("delete from entities e where workspace_id = %s and not locked and not exists (select 1 from claims where "
-           "entity_id = e.id)", ws)
     # An attachment may be missing now that its document is gone.
     conflicts.computed(ws, conflicts.documents(ws))
 
@@ -147,6 +145,7 @@ def copy(workspace_id, owner: str, hours: int):
         docs = clone("documents", "workspace_id = %s", (workspace_id,), {
             **ws, "owner": lambda _: owner, "is_sample": lambda _: False, "expires_at": lambda _: new["expires_at"]})
         doc = {"document_id": lambda v: docs.get(v)}
+        clone("runs", "workspace_id = %s", (workspace_id,), {**ws, **doc})
         for t in ("pages", "cells", "chunks", "terms"):
             clone(t, "document_id = any(%s)", (list(docs),), doc, key=None)
         ents = clone("entities", "workspace_id = %s", (workspace_id,), ws)

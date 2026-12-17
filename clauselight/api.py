@@ -8,6 +8,7 @@ import hmac
 import json
 import logging
 import queue
+import re
 import secrets
 import threading
 from contextlib import asynccontextmanager
@@ -15,11 +16,12 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import conflicts, db, ingest, llm, mcp_server, models, probe, report, workspace
+from . import conflicts, db, ingest, layout, llm, mcp_server, models, probe, report, runs, workspace
 from .answer import Answerer
 from .config import settings
 
@@ -41,6 +43,9 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="ClauseLight", lifespan=lifespan, docs_url=None, redoc_url=None,
               openapi_url=None)
+
+
+app.add_middleware(GZipMiddleware, minimum_size=900, compresslevel=5)
 
 
 @app.middleware("http")
@@ -116,10 +121,17 @@ def finding(finding_id: UUID, owner: str = Depends(session)) -> dict:
     return {**got[0], "mine": f["mine"]}
 
 
-def spend(who: str) -> None:
-    if not db.spend(who, "question", settings.visitor_questions, settings.site_questions):
-        raise HTTPException(429, "The daily limit has been reached. Everything already found stays available, and the limit "
-                                 "resets at midnight UTC.")
+def spend(who: str, kind: str = "question") -> None:
+    """Take one action from the daily allowance, or explain why there is none left."""
+    have = runs.allowance(who)
+    if have["closed"]:
+        raise HTTPException(429, "This free demo has used today's model budget. The samples still work in full, and it opens again at "
+                                 "midnight UTC.")
+    limits = {"question": (settings.visitor_questions, settings.site_questions), "analysis": (settings.visitor_analyses, settings.site_analyses)}
+    if have["tokens"]["used"] >= settings.visitor_tokens or not db.spend(who, kind, *limits[kind]):
+        what = "comparisons" if kind == "analysis" else "questions and actions"
+        raise HTTPException(429, f"You have used today's {what}. Everything already found stays open, and the allowance resets at midnight UTC.")
+    runs.visitor.set(who)
 
 
 def ready(ws_id, scope: list[UUID] | None = None) -> list[dict]:
@@ -141,13 +153,9 @@ def health():
 
 @app.get("/api/info")
 def info(who: str = Depends(visitor)):
-    used = db.row("select coalesce(sum(count) filter (where visitor = %s), 0) as mine, "
-                  "coalesce(sum(count), 0) as site from usage where day = current_date "
-                  "and kind = 'question'", who)
-    left = min(settings.visitor_questions - used["mine"], settings.site_questions - used["site"])
-    return {"model": llm.label("answer"), "max_mb": settings.max_upload_mb, "max_pages": settings.max_pages,
-            "max_documents": settings.max_documents, "retention_hours": settings.retention_hours,
-            "questions_left": max(0, left)}
+    return {"model": llm.label("answer"), "screen_model": llm.label("screen"), "max_mb": settings.max_upload_mb,
+            "max_pages": settings.max_pages, "max_documents": settings.max_documents, "retention_hours": settings.retention_hours,
+            "allowance": runs.allowance(who)}
 
 
 @app.get("/api/workspaces")
@@ -187,10 +195,25 @@ def show(w: dict = Depends(opened), owner: str = Depends(session)):
             "documents": docs, "findings": workspace.findings(w["id"]),
             "answers": [{"id": a["id"], "question": a["question"], "pinned": a["pinned"], "impact": a["impact"],
                          "older": bool(newest and a["created_at"] < newest), **a["body"]} for a in answers],
-            "busy": db.row("select count(*) as n from jobs where workspace_id = %s and status in ('queued', 'working') and kind <> "
-                           "'terms'", w["id"])["n"],
+            "pipeline": runs.summary(w["id"]),
+            "busy": working(w["id"]),
             "can_undo": bool(db.row("select 1 from audit where workspace_id = %s and not undone and detail ? 'before' limit 1", w["id"])),
             "can_redo": bool(db.row("select 1 from audit where workspace_id = %s and undone and detail ? 'before' limit 1", w["id"]))}
+
+
+@app.get("/api/workspaces/{ws_id}/progress")
+def progress(w: dict = Depends(opened), who: str = Depends(visitor)):
+    """The moving parts of a set that is being read. Small, because the page asks for it every second."""
+    docs = db.rows("select id, filename, status, stage, progress, error, page_count, chunk_count, ocr_pages, facts_status, title, kind, "
+                   "(select count(*) from claims c where c.document_id = documents.id) as claims from documents where workspace_id = %s "
+                   "order by created_at, filename", w["id"])
+    return {"analysis": w["analysis"], "analysis_note": w["analysis_note"], "documents": docs, "pipeline": runs.summary(w["id"]),
+            "findings": db.row("select count(*) as n from findings where workspace_id = %s", w["id"])["n"], "busy": working(w["id"]),
+            "allowance": runs.allowance(who)}
+
+
+def working(ws_id) -> int:
+    return db.row("select count(*) as n from jobs where workspace_id = %s and status in ('queued', 'working') and kind <> 'terms'", ws_id)["n"]
 
 
 @app.post("/api/workspaces/{ws_id}/delete", status_code=204)
@@ -213,7 +236,9 @@ def copy(w: dict = Depends(opened), owner: str = Depends(session)):
 
 @app.post("/api/workspaces/{ws_id}/documents", status_code=201)
 async def upload(file: UploadFile = File(...), w: dict = Depends(editable), owner: str = Depends(session),
-                 who: str = Depends(visitor)):
+                 who: str = Depends(visitor), more: bool = False, left: int = 0):
+    """`more` marks files that belong to a batch already being uploaded, which counts as one comparison. `left` says how
+    many are still to come, so the set is compared once and not after every file."""
     limit = settings.max_upload_mb * 1024 * 1024
     data = await file.read(limit + 1)
     if len(data) > limit:
@@ -226,6 +251,10 @@ async def upload(file: UploadFile = File(...), w: dict = Depends(editable), owne
             raise HTTPException(409, f"A set can hold {settings.max_documents} documents.")
         if not db.spend(who, "upload", settings.visitor_uploads, settings.site_uploads):
             raise HTTPException(429, "The daily upload limit has been reached. Please come back tomorrow, or open a sample.")
+        recent = db.row("select 1 from documents where workspace_id = %s and created_at > now() - interval '3 minutes'", w["id"])
+        if not (more and recent):
+            spend(who, "analysis")
+        db.run("update workspaces set visitor = %s, awaiting = %s where id = %s", who, min(max(left, 0), settings.max_documents), w["id"])
         return ingest.submit(w["id"], owner, Path(file.filename or "document.pdf").name, data)
 
     return {"id": await asyncio.to_thread(save)}
@@ -235,7 +264,6 @@ async def upload(file: UploadFile = File(...), w: dict = Depends(editable), owne
 
 @app.get("/api/documents/{doc_id}")
 def show_document(d: dict = Depends(document)):
-    ingest.want_terms(d)
     pages = db.rows("select number, width, height, ocr, rotation, error from pages where document_id = %s order by number", d["id"])
     terms = [r["body"] for r in db.rows("select body from terms where document_id = %s order by position", d["id"])]
     for t in terms:
@@ -249,14 +277,32 @@ def show_document(d: dict = Depends(document)):
             "terms": terms, "outline": outline}
 
 
+@app.post("/api/documents/{doc_id}/terms", status_code=202)
+def key_terms(d: dict = Depends(document), who: str = Depends(visitor)):
+    """Fill in the key terms checklist. It uses the model, so it runs only when somebody asks."""
+    if d["terms_status"] in ("waiting", "failed") and d["mine"]:
+        spend(who)
+        db.run("update documents set terms_status = 'waiting' where id = %s", d["id"])
+        ingest.want_terms({**d, "terms_status": "waiting"})
+
+
 @app.get("/api/documents/{doc_id}/pages/{number}")
 def page_words(number: int, d: dict = Depends(document)):
     """Every word on a page with its place, for selecting text and drawing highlights."""
-    p = db.row("select lines from pages where document_id = %s and number = %s", d["id"], number)
+    p = page_of(d, number)
     if not p:
         raise HTTPException(404, "No such page.")
     return {"lines": [[[r[0], r[1], *r[2:], d["text"][r[0]:r[1]]] for r in runs] for _, _, runs in p["lines"]],
-            "cells": [c["box"] for c in db.rows("select box from cells where document_id = %s and page = %s", d["id"], number)]}
+            "blocks": [{k: b[k] for k in ("type", "box", "rows", "cols") if k in b} for b in p["blocks"]]}
+
+
+def page_of(d: dict, number: int) -> dict | None:
+    """A page with its words and its layout."""
+    p = db.row("select number, start_char, end_char, lines, figures from pages where document_id = %s and number = %s", d["id"], number)
+    if p:
+        cells = db.rows("select * from cells where document_id = %s and page = %s", d["id"], number)
+        p["blocks"] = layout.blocks(p["lines"], d["text"], cells, p["figures"])
+    return p
 
 
 @app.get("/api/documents/{doc_id}/pages/{number}/image.webp")
@@ -265,7 +311,7 @@ def page_image(number: int, w: int = 1100, d: dict = Depends(document)):
         raise HTTPException(404, "No such page.")
     width = next((x for x in (260, 800, 1100, 1600, 2400) if x >= w), 2400)
     return Response(ingest.picture_of(d["id"], number, width), media_type="image/webp",
-                    headers={"Cache-Control": "private, max-age=3600"})
+                    headers={"Cache-Control": "private, max-age=86400, immutable"})
 
 
 @app.get("/api/documents/{doc_id}/find")
@@ -301,28 +347,43 @@ def authority(body: Flag, d: dict = Depends(document)):
 class Region(BaseModel):
     page: int = Field(ge=1)
     rect: list[float] = Field(min_length=4, max_length=4)
-    action: str = Field(pattern="^(text|explain|summarise|translate|table|similar|numbers|excel)$")
+    action: str = Field(pattern="^(text|explain|summarise|translate|similar|excel)$")
     language: str = Field(default="English", max_length=30)
+    snap: bool = True
 
 
 @app.post("/api/documents/{doc_id}/region")
 def region(body: Region, d: dict = Depends(document), who: str = Depends(visitor)):
     x0, y0, x1, y1 = (min(1.0, max(0.0, v)) for v in body.rect)
     rect = [min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)]
-    page = db.row("select number, start_char, end_char, lines from pages where document_id = %s and number = %s", d["id"], body.page)
+    page = page_of(d, body.page)
     if not page or rect[2] - rect[0] < 0.005 or rect[3] - rect[1] < 0.003:
         raise HTTPException(422, "Draw a larger box.")
     path = ingest.file_of(d["id"])
-    if body.action in ("table", "numbers", "excel"):
-        rows = probe.region_table(path, body.page, rect)
-        if body.action == "excel":
-            if not rows:
-                raise HTTPException(422, "No table was found in this box.")
-            return Response(probe.spreadsheet(rows), headers={"Content-Disposition": 'attachment; filename="table.xlsx"'},
-                            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-        return {"rows": rows, "markdown": probe.markdown(rows), "sums": probe.check_numbers(rows)}
+    if body.snap:
+        picked = layout.pick(page["blocks"], rect)
+    else:
+        # The exact box: only the words inside it, laid out as if they were a page of their own.
+        inside = [(a, b, [r for r in runs if rect[0] <= (r[2] + r[4]) / 2 <= rect[2] and rect[1] <= (r[3] + r[5]) / 2 <= rect[3]])
+                  for a, b, runs in page["lines"]]
+        picked = [] if body.action == "similar" else layout.blocks([x for x in inside if x[2]], d["text"], [])
+    table = next((b for b in picked if b["type"] == "table"), None)
+    if picked and body.snap:
+        # The box the reader drew is tidied to the blocks it means, so nothing is cut in half.
+        rect = [min(b["box"][0] for b in picked), min(b["box"][1] for b in picked), max(b["box"][2] for b in picked),
+                max(b["box"][3] for b in picked)]
+    if body.action == "excel":
+        rows = layout.texts(table["grid"]) if table else probe.region_table(path, body.page, rect)
+        if not rows:
+            raise HTTPException(422, "There is no table in this area.")
+        return Response(probe.spreadsheet(rows), headers={"Content-Disposition": 'attachment; filename="table.xlsx"'},
+                        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     text, span, from_picture = probe.region_text(d, path, page, rect)
-    out = {"text": text, "span": span, "from_picture": from_picture}
+    rows = layout.texts(table["grid"]) if table else None
+    out = {"text": text, "span": span, "from_picture": from_picture, "rect": rect, "blocks": [b["type"] for b in picked], "rows": rows,
+           "numeric": layout.numeric_columns(rows) if rows else None, "markdown": probe.markdown(rows) if rows else None,
+           "sums": probe.check_numbers(rows) if rows else None,
+           "has_total": bool(rows) and any(re.match(r"\s*(grand\s+)?total\b", " ".join(r[:2]), re.I) for r in rows)}
     if not text or body.action == "text":
         return out
     if body.action == "similar":
@@ -496,10 +557,19 @@ def question(body: Ask, w: dict = Depends(opened), who: str = Depends(visitor), 
         if r:
             history.append({"question": r["question"], "answer": " ".join(p["text"] for p in r["body"].get("points", []))})
     scope = sorted(body.scope) if body.scope and len(docs) < len(conflicts.documents(w["id"])) else []
+    if not history or not q.lower().startswith(("what about", "and ", "why", "how about", "is that", "does that")):
+        # The same question about the same documents has the same answer, so it isn't paid for twice.
+        same = db.row("select id, body, pinned from answers where workspace_id = %s and owner = any(%s) and lower(question) = lower(%s) and "
+                      "status = 'done' and scope = %s and created_at > (select max(created_at) from documents where workspace_id = %s) "
+                      "order by created_at desc limit 1", w["id"], [owner, "sample"], q, scope, w["id"])
+        if same:
+            ready_made = {"id": str(same["id"]), "question": q, "pinned": same["pinned"], "impact": [], "older": False, "cached": True, **same["body"]}
+            return StreamingResponse(iter([_sse("done", ready_made)]), media_type="text/event-stream")
     spend(who)
     events: queue.Queue = queue.Queue()
 
     def work() -> None:
+        runs.visitor.set(who)
         row = db.row("insert into answers (workspace_id, owner, scope, question) values (%s, %s, %s, %s) returning id",
                      w["id"], owner, scope, q)
         try:

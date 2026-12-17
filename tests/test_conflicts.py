@@ -23,34 +23,27 @@ def days(n):
     return {"kind": "period", "value": str(n), "unit": "days", "raw": f"{n} days"}
 
 
-def test_only_statements_on_the_same_matter_are_paired():
-    cs = [claim(1, "a", (1, 0, 0)), claim(2, "b", (1, 0.1, 0)), claim(3, "b", (0, 0, 1), attribute="governing law", topic="law")]
-    assert [(a["id"], b["id"]) for _, a, b in conflicts.candidates(cs, {"a", "b"}, set())] == [(1, 2)]
-
-
-def test_new_documents_are_compared_without_repeating_old_pairs():
-    cs = [claim(1, "a", (1, 0)), claim(2, "b", (1, 0.1)), claim(3, "c", (1, 0.2))]
-    fresh = conflicts.candidates(cs, {"c"}, {(1, 2)})
-    assert {(a["id"], b["id"]) for _, a, b in fresh} == {(1, 3), (2, 3)}
-
-
 def test_equal_values_need_no_model_but_conditions_do():
     a = claim(1, "a", (1, 0), quantities=[days(30)])
     b = claim(2, "b", (1, 0), quantities=[{"kind": "period", "value": "1", "unit": "months", "raw": "one month"}])
-    assert conflicts.plainly_equal(a, b)
-    assert not conflicts.plainly_equal(a, {**b, "conditions": "for hosting only"})
-    assert not conflicts.plainly_equal(a, {**b, "quantities": [days(45)]})
+    keep = conflicts.without_agreements
+    assert keep([[a, b]]) == []
+    assert keep([[a, {**b, "conditions": "for hosting only"}]]) and keep([[a, {**b, "quantities": [days(45)]}]])
+    assert keep([[a, {**b, "modality": "may"}]])
 
 
-def test_one_dispute_across_documents_is_one_group():
-    a, b, c, d = (claim(i, x, (1, 0), "some words", start=i * 100) for i, x in ((1, "a"), (2, "b"), (3, "c"), (4, "d")))
-    assert sorted(len(g) for g in conflicts.group([(a, b), (b, c), (d, {**d, "id": 9, "document_id": "e"})])) == [2, 3]
+def test_groups_about_one_matter_are_joined_but_chains_are_not():
+    a, b, c, d = (claim(i, x, (1, 0)) for i, x in ((1, "a"), (2, "b"), (3, "c"), (4, "d")))
+    assert [len(g) for g in conflicts.join([[a, b], [a, b, c]])] == [3]
+    assert sorted(len(g) for g in conflicts.join([[a, b], [b, c], [c, d]])) == [2, 2, 2]
 
 
-def test_two_claims_from_the_same_words_are_one_source():
-    a1, a2 = claim(1, "a", (1, 0), "interest of 1.5% per month", start=10), claim(2, "a", (1, 0), "1.5% per month", start=22)
-    b, c = claim(3, "b", (1, 0), "x", start=5), claim(4, "c", (1, 0), "y", start=5)
-    assert len(conflicts.group([(a1, b), (a2, c)])) == 1
+def test_a_large_set_is_split_by_subject_and_loses_nothing(monkeypatch):
+    monkeypatch.setattr(conflicts, "SHEET", 10)
+    cs = [claim(i, "ab"[i % 2], (1, 0.01 * i) if i < 9 else (0.01 * i, 1)) for i in range(18)]
+    sheets = conflicts.sheets(cs, {"a", "b"})
+    assert sorted(c["id"] for s in sheets for c in s) == list(range(18))
+    assert all(len({c["id"] < 9 for c in s}) == 1 for s in sheets)
 
 
 TEXT = {"a": "Invoices are due within 30 days.", "b": "Invoices are due within 45 days. This order prevails over the agreement."}
@@ -133,12 +126,6 @@ def test_a_document_prevails_only_if_its_words_exist():
     assert v["controls"] == "" and v["basis"] == ""
 
 
-def test_loosely_linked_statements_are_judged_apart():
-    """A chain where each link is similar but the ends are not must not become one group."""
-    a, b, c = claim(1, "a", (1, 0), start=0), claim(2, "b", (1, 0.6), start=50), claim(3, "c", (1, 1.6), start=90)
-    assert sorted(len(g) for g in conflicts.group([(a, b), (b, c)])) == [2, 2]
-
-
 def doc(i, text, **over):
     return {"id": i, "text": text, "sha256": str(i), "filename": f"{i}.pdf", "title": f"Doc {i}", "kind": "", "profile": {}, **over}
 
@@ -203,5 +190,7 @@ def test_a_lower_document_cannot_excuse_a_ban():
 
     got = judged()
     assert (got["verdict"], got["category"]) == ("uncertain", "potential contradiction")
+    bare = conflicts.settle(verdict(verdict="rejected", category="agreement", title="", sources=[]), group, docs)
+    assert bare["verdict"] == "uncertain" and {s["side"] for s in bare["sources"]} == {"Allowed", "Not allowed"}
     docs["b"]["profile"]["changes"] = "Agreement"
     assert judged()["verdict"] == "rejected"

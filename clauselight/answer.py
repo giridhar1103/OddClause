@@ -129,7 +129,7 @@ class Answerer:
     def _search(self, s: State) -> dict:
         self.emit("step", {"name": "search", "queries": s["queries"]})
         with step("search", "RETRIEVER", self.trace) as info:
-            got = search(self.passages, s["queries"], k=10 if len(self.docs) == 1 else 14)
+            got = search(self.passages, s["queries"], k=7 if len(self.docs) == 1 else 9)
             found = dict(s.get("found") or {})
             new = [p for p in got if p.n not in found]
             # When a passage is in dispute, the other side is read as well, found or not.
@@ -285,7 +285,7 @@ class Answerer:
         for f in self._known(got[:6]):
             for s in f["sources"]:
                 out += [p for p in self.passages if p.doc == s["document_id"] and p.start <= s["start_char"] < p.end]
-        return out[:6]
+        return out[:4]
 
     def view(self, p: Passage) -> dict:
         return {"id": p.n, "document": str(p.doc), "title": self.docs[p.doc]["title"], "where": p.where,

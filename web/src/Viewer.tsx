@@ -1,10 +1,10 @@
 import {
-  Box, ChevronDown, ChevronUp, Columns2, Copy, FileSearch, Focus, GitCompareArrows, MessageSquare, Minus, PanelLeft, Plus, Search,
-  SquareDashedMousePointer, Table, X,
+  ChevronDown, ChevronUp, Columns2, Copy, FileSearch, Focus, GitCompareArrows, MessageSquare, Minus, PanelLeft, Plus, Search,
+  SquareDashedMousePointer, X,
 } from "lucide-react";
-import { Fragment, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { api, type DocDetail, type Quote, type Rect, type Word } from "./api";
-import { type Lit, type Pane, type Selection, type Use, useStore } from "./store";
+import { Fragment, memo, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { api, type Block, type BlockType, type DocDetail, type PageData, type Quote, type Rect, type Word } from "./api";
+import { type Lit, type Pane, type Selection, setHover, type Use, useStore } from "./store";
 
 const details = new Map<string, Promise<DocDetail>>();
 export function useDoc(id: string | undefined, version = ""): DocDetail | null {
@@ -56,13 +56,12 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
   const [hit, setHit] = useState(0);
   const [sel, setSel] = useState<Selection | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const [box, setBox] = useState<{ page: number; rect: Rect; x: number; y: number } | null>(null);
+  const region = s.task?.region?.document === pane.doc ? s.task.region : null;
   const meta = s.doc(pane.doc);
 
   useEffect(() => {
     setSel(null);
     setMenu(null);
-    setBox(null);
     setHits(null);
   }, [pane.doc]);
 
@@ -106,7 +105,6 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
       if (e.key === "Escape") {
         setSel(null);
         setMenu(null);
-        setBox(null);
         setDraw(false);
       } else if (e.key === "c" && (e.ctrlKey || e.metaKey) && sel) {
         navigator.clipboard.writeText(sel.text);
@@ -136,6 +134,19 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
     s.setMobilePages(false);
   };
   const uses = useMemo(() => s.uses.filter((u) => u.quote.document === pane.doc), [s.uses, pane.doc]);
+  const marks = usePageMarks(pane.lit, uses, hits);
+  // Pages are given one object that never changes and always calls the newest handlers.
+  const on = useRef<PageHandlers>(null!);
+  on.current = {
+    select: (x) => { setSel(x); setMenu(null); },
+    menu: (x, at) => { setSel(x); setMenu(at); },
+    area: (n, rect) => {
+      setSel(null);
+      s.setTask({ kind: "region", title: "Selected area", text: "", region: { document: pane.doc, page: n, rect } });
+      s.setMobilePages(false);
+    },
+    openUse: (u) => { s.setTask(null); s.go(u.kind === "finding" ? "investigate" : "ask", u.id); },
+  };
 
   return (
     <section className="pane" data-draw={draw} onPointerEnter={onEnter} aria-label={meta?.title ?? "Document"}>
@@ -179,7 +190,7 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
         </span>
         <i />
         <button className="icon" aria-pressed={finding} onClick={() => setFinding(!finding)} title="Find in this document" aria-label="Find in this document"><Search size={16} /></button>
-        <button className="icon" aria-pressed={draw} onClick={() => setDraw(!draw)} title="Draw a box to ask about it (D)" aria-label="Draw a box to ask about it"><SquareDashedMousePointer size={16} /></button>
+        <button className="tool" aria-pressed={draw} onClick={() => { setDraw(!draw); setSel(null); }} title="Pick a table, paragraph or any area (D)"><SquareDashedMousePointer size={16} /><span>Select area</span></button>
         <button className="icon" aria-pressed={s.prefs.spotlight} onClick={() => s.setPrefs({ spotlight: !s.prefs.spotlight })} title="Spotlight the evidence (S)" aria-label="Spotlight the evidence"><Focus size={16} /></button>
         {index === 0 && s.panes.length === 1 && s.space.documents.length > 1 && (
           <button className="icon wide-only" onClick={() => s.split(s.space.documents.find((d) => d.id !== pane.doc && d.status === "ready")?.id ?? pane.doc)}
@@ -189,6 +200,13 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
       {finding && (
         <Finder doc={pane.doc} hits={hits} hit={hit} onHits={(h) => { setHits(h); setHit(0); }} onHit={setHit}
           onClose={() => { setFinding(false); setHits(null); }} />
+      )}
+      {draw && (
+        <div className="area-hint" role="status">
+          <span>Click a block, or drag a box around several.</span>
+          {(["table", "heading", "paragraph", "list", "figure"] as BlockType[]).map((t) => <i key={t} data-type={t}>{NAMES[t]}</i>)}
+          <button className="link" onClick={() => setDraw(false)}>Done</button>
+        </div>
       )}
       <div className="pane-body">
         {side && doc && (
@@ -206,11 +224,8 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
         )}
         <div className="scroller" ref={scroller} onScroll={track} tabIndex={0}>
           {doc?.pages.map((p) => (
-            <PageView key={p.number} doc={doc} page={p} zoom={zoom} lit={pane.lit} active={pane.active} nonce={pane.nonce}
-              hits={hits} hit={hit} uses={uses} draw={draw} sel={sel?.document === doc.id ? sel : null}
-              onSelect={(x) => { setSel(x); setMenu(null); setBox(null); }}
-              onMenu={(x, at) => { setSel(x); setMenu(at); }}
-              onBox={(b) => { setBox(b); setDraw(false); setSel(null); }} box={box?.page === p.number ? box.rect : null} />
+            <PageView key={p.number} docId={doc.id} count={doc.page_count} page={p} zoom={zoom} marks={marks(p.number)} active={pane.active} nonce={pane.nonce}
+              hit={hit} area={draw} sel={sel} chosen={region?.page === p.number ? region.rect : null} strength={s.prefs.strength} spotlight={s.prefs.spotlight} on={on} />
           ))}
         </div>
       </div>
@@ -223,7 +238,6 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
         </div>
       )}
       {menu && sel && <Menu at={menu} sel={sel} onClose={() => setMenu(null)} onDisagree={() => disagree(sel)} uses={uses} />}
-      {box && doc && <RegionMenu doc={doc} box={box} onClose={() => setBox(null)} />}
     </section>
   );
 }
@@ -255,54 +269,73 @@ function Finder({ doc, hits, hit, onHits, onHit, onClose }: {
 
 type Point = { x: number; y: number };
 const inside = (p: Point, [x0, y0, x1, y1]: Rect, pad = 0) => p.x >= x0 - pad && p.x <= x1 + pad && p.y >= y0 - pad && p.y <= y1 + pad;
+const between = (a: Point, b: Point): Rect => [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)];
 
-function PageView({ doc, page, zoom, lit, active, nonce, hits, hit, uses, draw, sel, box, onSelect, onMenu, onBox }: {
-  doc: DocDetail; page: DocDetail["pages"][0]; zoom: number; lit: Lit[]; active: number; nonce: number; hits: Quote[] | null; hit: number;
-  uses: Use[]; draw: boolean; sel: Selection | null; box: Rect | null; onSelect: (s: Selection | null) => void;
-  onMenu: (s: Selection, at: { x: number; y: number }) => void; onBox: (b: { page: number; rect: Rect; x: number; y: number }) => void;
+/** The blocks a box means, by the same rule the server uses. */
+function pick(blocks: Block[], rect: Rect): Block[] {
+  const share = ([x0, y0, x1, y1]: Rect) =>
+    (Math.max(0, Math.min(x1, rect[2]) - Math.max(x0, rect[0])) * Math.max(0, Math.min(y1, rect[3]) - Math.max(y0, rect[1]))) / Math.max(1e-9, (x1 - x0) * (y1 - y0));
+  const hit = blocks.filter((b) => share(b.box) > 0.45);
+  if (hit.length) return hit;
+  const mid = { x: (rect[0] + rect[2]) / 2, y: (rect[1] + rect[3]) / 2 };
+  return blocks.filter((b) => inside(mid, b.box)).slice(0, 1);
+}
+
+interface PageLit { lit: (Lit & { rects: Rect[]; i: number })[]; uses: Use[]; hits: { rects: Rect[]; i: number }[] }
+const NOTHING: PageLit = { lit: [], uses: [], hits: [] };
+interface PageHandlers {
+  select: (s: Selection | null) => void; menu: (s: Selection, at: Point) => void; area: (page: number, rect: Rect) => void; openUse: (u: Use) => void;
+}
+
+/** Memoised, because a long document has many of these and most changes touch one or none. */
+const PageView = memo(function PageView({ docId, count, page, zoom, marks, active, nonce, hit, area, sel, chosen, strength, spotlight, on }: {
+  docId: string; count: number; page: DocDetail["pages"][0]; zoom: number; marks: PageLit; active: number; nonce: number; hit: number;
+  area: boolean; sel: Selection | null; chosen: Rect | null; strength: number; spotlight: boolean; on: React.MutableRefObject<PageHandlers>;
 }) {
-  const s = useStore();
   const ref = useRef<HTMLElement>(null);
   const [near, setNear] = useState(false);
-  const [width, setWidth] = useState(800);
-  const [lines, setLines] = useState<Word[][]>([]);
+  const [width, setWidth] = useState(0);
+  const [data, setData] = useState<PageData | null>(null);
+  const [drawn, setDrawn] = useState(false);
   const [drag, setDrag] = useState<{ from: Point; to: Point } | null>(null);
   const [over, setOver] = useState<Use[]>([]);
   const start = useRef<number | null>(null);
+  const moved = useRef(false);
   const n = page.number;
 
   useEffect(() => {
-    const o = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: "900px 0px" });
+    const o = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { rootMargin: "1200px 0px" });
     o.observe(ref.current!);
     return () => o.disconnect();
   }, []);
   useLayoutEffect(() => {
-    if (near && ref.current) setWidth(ref.current.clientWidth * Math.min(2, window.devicePixelRatio || 1));
+    // Only ever ask for a larger picture, so zooming out doesn't load a page again.
+    if (near && ref.current) setWidth((w) => Math.max(w, ref.current!.clientWidth * Math.min(2, window.devicePixelRatio || 1)));
   }, [near, zoom]);
   useEffect(() => {
-    if (near && !page.error) api.words(doc.id, n).then((w) => setLines(w.lines)).catch(() => {});
-  }, [near, doc.id, n, page.error]);
+    if (near && !data && !page.error) api.words(docId, n).then(setData).catch(() => {});
+  }, [near, data, docId, n, page.error]);
+  useEffect(() => { if (!area) setDrag(null); }, [area]);
 
-  const words = useMemo(() => lines.flat(), [lines]);
+  const lines = data?.lines ?? [];
+  const words = useMemo(() => (data?.lines ?? []).flat(), [data]);
   const at = (e: PointerEvent | React.MouseEvent): Point => {
     const r = ref.current!.getBoundingClientRect();
-    return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+    return { x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) };
   };
   const wordAt = (p: Point, loose = false): number => {
-    let i = words.findIndex((w) => inside(p, w.slice(2, 6) as Rect, 0.002));
-    if (i < 0 && loose) {
-      const line = lines.filter((l) => l.length).reduce<{ d: number; l: Word[] } | null>((b, l) => {
-        const d = Math.abs(p.y - (l[0][3] + l[0][5]) / 2) + (p.x < l[0][2] - 0.1 || p.x > l[l.length - 1][4] + 0.1 ? 0.05 : 0);
-        return !b || d < b.d ? { d, l } : b;
-      }, null);
-      const w = line?.l.reduce((b, c) => (Math.abs(p.x - (c[2] + c[4]) / 2) < Math.abs(p.x - (b[2] + b[4]) / 2) ? c : b));
-      i = w ? words.indexOf(w) : -1;
-    }
-    return i;
+    const i = words.findIndex((w) => inside(p, w.slice(2, 6) as Rect, 0.002));
+    if (i >= 0 || !loose) return i;
+    const line = lines.filter((l) => l.length).reduce<{ d: number; l: Word[] } | null>((b, l) => {
+      const d = Math.abs(p.y - (l[0][3] + l[0][5]) / 2) + (p.x < l[0][2] - 0.1 || p.x > l[l.length - 1][4] + 0.1 ? 0.05 : 0);
+      return !b || d < b.d ? { d, l } : b;
+    }, null);
+    const w = line?.l.reduce((b, c) => (Math.abs(p.x - (c[2] + c[4]) / 2) < Math.abs(p.x - (b[2] + b[4]) / 2) ? c : b));
+    return w ? words.indexOf(w) : -1;
   };
   const span = (i: number, j: number): Selection => {
     const part = words.slice(Math.min(i, j), Math.max(i, j) + 1);
-    return { document: doc.id, start: part[0][0], end: part[part.length - 1][1], text: part.map((w) => w[6]).join(" ") };
+    return { document: docId, start: part[0][0], end: part[part.length - 1][1], text: part.map((w) => w[6]).join(" ") };
   };
   /** The sentence around a word, so one click is enough to pick a statement. */
   const sentence = (i: number): Selection => {
@@ -318,86 +351,99 @@ function PageView({ doc, page, zoom, lit, active, nonce, hits, hit, uses, draw, 
   const down = (e: PointerEvent) => {
     if (e.button !== 0) return;
     const p = at(e);
-    if (draw) {
+    if (area) {
+      // Without this the browser starts its own text selection or scroll and takes the pointer away.
+      e.preventDefault();
+      window.getSelection()?.removeAllRanges();
       ref.current!.setPointerCapture(e.pointerId);
       return setDrag({ from: p, to: p });
     }
     if (e.pointerType === "touch") return;
     const i = wordAt(p);
     start.current = i >= 0 ? i : null;
-    if (i >= 0) ref.current!.setPointerCapture(e.pointerId);
+    if (i >= 0) { e.preventDefault(); ref.current!.setPointerCapture(e.pointerId); }
   };
-  const moved = useRef(false);
   const move = (e: PointerEvent) => {
-    const p = at(e);
-    if (drag) return setDrag({ ...drag, to: p });
+    if (drag) return setDrag({ ...drag, to: at(e) });
+    if (area) return;
     if (start.current !== null) {
-      const j = wordAt(p, true);
+      const j = wordAt(at(e), true);
       if (j >= 0 && j !== start.current) {
         moved.current = true;
-        onSelect(span(start.current, j));
+        on.current.select(span(start.current, j));
       }
       return;
     }
-    if (uses.length) {
-      const on = uses.filter((u) => u.quote.boxes.some((b) => b.page === n && b.rects.some((r) => inside(p, r, 0.003))));
-      if (on.length !== over.length || on.some((u, k) => u !== over[k])) {
-        setOver(on);
-        const a = on.find((u) => u.kind === "answer");
-        s.setHover(a ? { answer: a.id, point: a.point! } : null);
+    if (marks.uses.length) {
+      const p = at(e);
+      const here = marks.uses.filter((u) => u.quote.boxes.some((b) => b.page === n && b.rects.some((r) => inside(p, r, 0.003))));
+      if (here.length !== over.length || here.some((u, k) => u !== over[k])) {
+        setOver(here);
+        const a = here.find((u) => u.kind === "answer");
+        setHover(a ? { answer: a.id, point: a.point! } : null);
       }
     }
   };
   const up = (e: PointerEvent) => {
     if (e.button !== 0) return;
     if (drag) {
-      const rect: Rect = [Math.min(drag.from.x, drag.to.x), Math.min(drag.from.y, drag.to.y), Math.max(drag.from.x, drag.to.x), Math.max(drag.from.y, drag.to.y)];
+      const rect = between(drag.from, at(e));
       setDrag(null);
-      if (rect[2] - rect[0] > 0.01 && rect[3] - rect[1] > 0.005) onBox({ page: n, rect, x: e.clientX, y: e.clientY });
+      const small = rect[2] - rect[0] < 0.012 && rect[3] - rect[1] < 0.01;
+      const under = (data?.blocks ?? []).filter((b) => inside(drag.from, b.box)).sort((a, b) => size(a.box) - size(b.box))[0];
+      if (small && !under) return;
+      on.current.area(n, small ? under.box : rect);
       return;
     }
+    if (area) return;
     if (!moved.current) {
       const i = wordAt(at(e));
-      onSelect(i >= 0 && !draw ? sentence(i) : null);
+      on.current.select(i >= 0 ? sentence(i) : null);
     }
     start.current = null;
     moved.current = false;
   };
   const menu = (e: React.MouseEvent) => {
     const i = wordAt(at(e), true);
-    if (i < 0) return;
+    if (i < 0 || area) return;
     e.preventDefault();
-    const inSel = sel && words[i][0] >= sel.start && words[i][1] <= sel.end;
-    onMenu(inSel ? sel : sentence(i), { x: e.clientX, y: e.clientY });
+    const within = sel && words[i][0] >= sel.start && words[i][1] <= sel.end;
+    on.current.menu(within ? sel : sentence(i), { x: e.clientX, y: e.clientY });
   };
 
-  const here = lit.flatMap((l, i) => l.quote.boxes.filter((b) => b.page === n).map((b) => ({ ...l, rects: b.rects, i })));
-  const focus = here.find((l) => l.i === active);
+  const focus = marks.lit.find((l) => l.i === active);
   const selected = sel ? words.filter((w) => w[0] < sel.end && w[1] > sel.start) : [];
+  const box = drag && between(drag.from, drag.to);
+  const taking = box && size(box) > 0.0002 ? pick(data?.blocks ?? [], box) : [];
   return (
-    <figure ref={ref} data-page={n} className="page" style={{ width: `${zoom * 100}%`, aspectRatio: `${page.width} / ${page.height}` }}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={() => { setOver([]); s.setHover(null); }} onContextMenu={menu}>
-      {near && !page.error && <img src={api.image(doc.id, n, width)} alt={`Page ${n} of ${doc.page_count}`} draggable={false} />}
+    <figure ref={ref} data-page={n} className="page" data-area={area} data-dragging={Boolean(drag)} style={{ width: `${zoom * 100}%`, aspectRatio: `${page.width} / ${page.height}` }}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { setDrag(null); start.current = null; }}
+      onPointerLeave={() => { if (over.length) setOver([]); setHover(null); }} onContextMenu={menu}>
+      {near && !page.error && !drawn && <img className="rough" src={api.image(docId, n, 260)} alt="" draggable={false} />}
+      {near && !page.error && width > 0 && <img src={api.image(docId, n, width)} alt={`Page ${n} of ${count}`} draggable={false} decoding="async" onLoad={() => setDrawn(true)} />}
       {page.error && <p className="page-error">{page.error}</p>}
-      {near && uses.flatMap((u, i) => u.quote.boxes.filter((b) => b.page === n).flatMap((b) => b.rects.map((r, j) => (
+      {near && marks.uses.flatMap((u, i) => u.quote.boxes.filter((b) => b.page === n).flatMap((b) => b.rects.map((r, j) => (
         <span key={`u${i}-${j}`} className="used" data-kind={u.kind} style={place(r)} />))))}
-      {hits?.flatMap((q, i) => q.boxes.filter((b) => b.page === n).flatMap((b) => b.rects.map((r, j) => (
-        <span key={`h${i}-${j}`} className="lit" data-mark="hit" data-active={i === hit} style={place(r)} />))))}
+      {marks.hits.flatMap((h) => h.rects.map((r, j) => <span key={`h${h.i}-${j}`} className="lit" data-mark="hit" data-active={h.i === hit} style={place(r)} />))}
       {focus?.quote.cell?.page === n && focus.quote.cell.labels.map((r, i) => <span key={`c${i}`} className="cell-label" style={place(r, 0)} />)}
       {focus?.quote.cell?.page === n && <span className="cell-box" style={place(focus.quote.cell.box, 0)} />}
-      {here.map((l) => (
+      {marks.lit.map((l) => (
         <Fragment key={`${nonce}-${l.i}`}>
           {l.rects.map((r, j) => (
-            <span key={j} className="lit" data-mark={l.mark} data-active={l.i === active}
-              style={{ ...place(r), opacity: s.prefs.strength, animationDelay: `${j * 60}ms` }} />
+            <span key={j} className="lit" data-mark={l.mark} data-active={l.i === active} style={{ ...place(r), opacity: strength, animationDelay: `${j * 60}ms` }} />
           ))}
           {l.label && <em className="lit-label" data-mark={l.mark} data-room={l.rects[0][0] > 0.3} style={{ left: `${l.rects[0][0] * 100}%`, top: `${(l.rects[0][0] > 0.3 ? l.rects[0][1] : l.rects[l.rects.length - 1][3]) * 100}%` }}>{l.label}</em>}
         </Fragment>
       ))}
       {selected.map((w) => <span key={w[0]} className="picked" style={place(w.slice(2, 6) as Rect, 0.15)} />)}
+      {area && near && data?.blocks.map((b, i) => (
+        <span key={i} className="block" data-type={b.type} data-on={taking.includes(b)} style={place(b.box, 0.5)}>
+          <em>{NAMES[b.type]}{b.type === "table" && ` ${b.rows} × ${b.cols}`}</em>
+        </span>
+      ))}
+      {chosen && <span className="chosen" style={place(chosen, 0.5)} />}
       {box && <span className="drawn" style={place(box, 0)} />}
-      {drag && <span className="drawn" style={place([Math.min(drag.from.x, drag.to.x), Math.min(drag.from.y, drag.to.y), Math.max(drag.from.x, drag.to.x), Math.max(drag.from.y, drag.to.y)], 0)} />}
-      {s.prefs.spotlight && focus && (
+      {spotlight && focus && (
         <svg className="spot" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           <path fillRule="evenodd" d={`M0 0H100V100H0Z ${focus.rects.map(([a, b, c, d]) => `M${a * 100 - 1} ${b * 100 - 0.5}H${c * 100 + 1}V${d * 100 + 0.5}H${a * 100 - 1}Z`).join(" ")}`} />
         </svg>
@@ -405,8 +451,7 @@ function PageView({ doc, page, zoom, lit, active, nonce, hits, hit, uses, draw, 
       {over.length > 0 && !sel && (
         <div className="used-tip" style={{ top: `${(over[0].quote.boxes.find((b) => b.page === n)?.rects[0][3] ?? 0) * 100}%` }}>
           {[...new Map(over.map((u) => [u.id, u])).values()].slice(0, 3).map((u) => (
-            <button key={u.id} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
-              onClick={() => { s.setTask(null); s.go(u.kind === "finding" ? "investigate" : "ask", u.id); }}>
+            <button key={u.id} onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()} onClick={() => on.current.openUse(u)}>
               <b>{u.kind === "finding" ? "Finding" : "Answer"}</b> {u.label}
             </button>
           ))}
@@ -415,6 +460,20 @@ function PageView({ doc, page, zoom, lit, active, nonce, hits, hit, uses, draw, 
       <figcaption>{n}{page.ocr && " (scanned)"}</figcaption>
     </figure>
   );
+});
+const NAMES: Record<BlockType, string> = { heading: "Heading", paragraph: "Paragraph", list: "List item", table: "Table", figure: "Figure" };
+const size = ([x0, y0, x1, y1]: Rect) => (x1 - x0) * (y1 - y0);
+
+/** Everything to draw, sorted by page once, so a page renders again only when its own marks change. */
+function usePageMarks(lit: Lit[], uses: Use[], hits: Quote[] | null): (page: number) => PageLit {
+  return useMemo(() => {
+    const out = new Map<number, PageLit>();
+    const on = (n: number) => out.get(n) ?? out.set(n, { lit: [], uses: [], hits: [] }).get(n)!;
+    lit.forEach((l, i) => l.quote.boxes.forEach((b) => on(b.page).lit.push({ ...l, rects: b.rects, i })));
+    uses.forEach((u) => new Set(u.quote.boxes.map((b) => b.page)).forEach((n) => on(n).uses.push(u)));
+    hits?.forEach((q, i) => q.boxes.forEach((b) => on(b.page).hits.push({ rects: b.rects, i })));
+    return (n: number) => out.get(n) ?? NOTHING;
+  }, [lit, uses, hits]);
 }
 
 function place([x0, y0, x1, y1]: Rect, pad = 0.25) {
@@ -450,78 +509,6 @@ function Menu({ at, sel, onClose, onDisagree, uses }: {
           <i className="dot" data-kind={u.kind} />{u.label}
         </button>
       ))}
-    </div>
-  );
-}
-
-const ACTIONS: [string, string][] = [
-  ["explain", "Explain this"], ["summarise", "Summarise this"], ["disagree", "Check for conflicts"], ["similar", "Find similar text"],
-  ["table", "Copy as a table"], ["numbers", "Check these numbers"], ["excel", "Save as Excel"], ["translate", "Translate this"],
-];
-
-function RegionMenu({ doc, box, onClose }: { doc: DocDetail; box: { page: number; rect: Rect; x: number; y: number }; onClose: () => void }) {
-  const s = useStore();
-  const [busy, setBusy] = useState("");
-  const [out, setOut] = useState<{ action: string; reply: Awaited<ReturnType<typeof api.region>> } | null>(null);
-  const [error, setError] = useState("");
-  const [language, setLanguage] = useState("Spanish");
-  const run = async (action: string) => {
-    setError("");
-    setBusy(action);
-    try {
-      if (action === "excel") {
-        const r = await fetch(`./api/documents/${doc.id}/region`, {
-          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: box.page, rect: box.rect, action }),
-        });
-        if (!r.ok) throw new Error((await r.json()).detail);
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(await r.blob());
-        a.download = "table.xlsx";
-        a.click();
-      } else if (action === "disagree") {
-        const r = await api.region(doc.id, { page: box.page, rect: box.rect, action: "text" });
-        if (!r.text || r.text.length < 3) throw new Error("No text was found in this box.");
-        s.setTask({ kind: "disagree", title: "What disagrees with this?", text: r.text.slice(0, 1400), origin: r.span ?? undefined });
-        s.setMobilePages(false);
-        onClose();
-      } else {
-        const reply = await api.region(doc.id, { page: box.page, rect: box.rect, action, language });
-        if (action === "table" && reply.rows?.length) {
-          navigator.clipboard.writeText(reply.markdown ?? "").catch(() => {});
-          s.say("Copied as a table");
-        }
-        setOut({ action, reply });
-      }
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    setBusy("");
-  };
-  const r = out?.reply;
-  return (
-    <div className="region" style={{ left: Math.max(12, Math.min(box.x - 150, window.innerWidth - 372)), top: Math.max(60, Math.min(box.y + 10, window.innerHeight - 330)) }} role="dialog" aria-label="Selected area">
-      <header><Box size={15} />Page {box.page}, selected area<button className="icon" onClick={onClose} aria-label="Close"><X size={15} /></button></header>
-      {!out && (
-        <div className="region-actions">
-          {ACTIONS.map(([k, label]) => <button key={k} disabled={Boolean(busy)} data-busy={busy === k} onClick={() => run(k)}>{k === "table" && <Table size={14} />}{label}</button>)}
-          <label>Language<input value={language} onChange={(e) => setLanguage(e.target.value)} /></label>
-        </div>
-      )}
-      {error && <p className="error" role="alert">{error}</p>}
-      {r && (
-        <div className="region-out">
-          {r.reply && <p>{r.reply}</p>}
-          {r.from_picture && <small>Read from the picture, so check it against the page.</small>}
-          {r.rows && (r.rows.length ? <div className="wide"><table><tbody>{r.rows.map((row, i) => <tr key={i}>{row.map((c, j) => <td key={j}>{c}</td>)}</tr>)}</tbody></table></div> : <p>No table was found in this box.</p>)}
-          {out.action === "numbers" && r.rows?.length ? (
-            r.sums?.length ? r.sums.map((x) => <p key={x.column} className="error">The "{x.column}" column says {x.stated}, but {x.formula} = {x.added}.</p>)
-              : <p>Every total that could be checked adds up.</p>
-          ) : null}
-          {r.items?.map((q, i) => <button className="hitrow" key={i} onClick={() => s.open([{ quote: q, mark: "active" }])}><b>{q.title}, page {q.page}</b>{q.text}</button>)}
-          {out.action === "explain" && !r.reply && <p>No text was found in this box.</p>}
-          <button className="link" onClick={() => setOut(null)}>Back to actions</button>
-        </div>
-      )}
     </div>
   );
 }

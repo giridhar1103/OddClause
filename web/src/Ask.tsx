@@ -1,7 +1,7 @@
 import { ChevronDown, CornerDownLeft, Pin, RotateCcw } from "lucide-react";
 import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import { api, type Answer, ask, type Passage, type Point, type Quote } from "./api";
-import { litAnswer, plain, useStore } from "./store";
+import { litAnswer, plain, useHovered, useStore } from "./store";
 
 interface Pending { question: string; step: string; passages: Passage[]; error?: string }
 
@@ -46,6 +46,7 @@ export function Ask() {
         if (e.kind === "done") {
           s.patch((x) => ({ ...x, answers: [...x.answers, e.data] }));
           setPending(null);
+          s.recount();
           s.go("ask", e.data.id);
           const i = e.data.points.findIndex((p) => p.quotes.length);
           if (i >= 0 && window.innerWidth > 900) s.open(litAnswer(e.data, i));
@@ -105,6 +106,7 @@ function support(p: Point): string {
 
 function AnswerCard({ a }: { a: Answer }) {
   const s = useStore();
+  const pointed = useHovered(a.id);
   const pin = () => {
     s.patch((x) => ({ ...x, answers: x.answers.map((y) => (y.id === a.id ? { ...y, pinned: !a.pinned } : y)) }));
     api.pin(a.id, !a.pinned).catch(() => {});
@@ -119,7 +121,7 @@ function AnswerCard({ a }: { a: Answer }) {
       {a.status === "off_topic" && !a.points.length && <p>That doesn't look like a question about these documents.</p>}
       {a.lead_removed && a.status !== "unverified" && <p className="notice-line">The main part of this answer failed a check and was removed. What is left may be incomplete.</p>}
       {a.points.map((p, i) => (
-        <div key={i} className="point" data-support={s.prefs.support ? support(p) : undefined} data-lit={s.hover?.answer === a.id && s.hover.point === i}>
+        <div key={i} className="point" data-support={s.prefs.support ? support(p) : undefined} data-lit={pointed === i}>
           <p>{p.text} <Cites quotes={p.quotes} open={(n) => s.open(litAnswer(a, i), n)} /></p>
           {p.calculation && <Sum c={p.calculation} />}
           {s.prefs.support && <small>{SUPPORT[support(p)]}</small>}

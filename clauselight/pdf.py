@@ -21,6 +21,7 @@ import pdfplumber
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
 
+from . import layout
 from .config import settings
 
 log = logging.getLogger(__name__)
@@ -52,6 +53,7 @@ class Page:
     ocr: bool = False
     rotation: int = 0
     error: str | None = None
+    figures: list[list[float]] = field(default_factory=list)
     lines: list[Line] = field(default_factory=list)
 
 
@@ -214,13 +216,14 @@ def parse(path: Path, on_page=None) -> Parsed:
         pages, content, scanned = [], [], 0
         for i in range(count):
             # One damaged page is recorded and skipped. The rest of the document still counts.
-            lines, used_ocr, problem, w, h, turn = [], False, None, 612.0, 792.0, 0
+            lines, figures, used_ocr, problem, w, h, turn = [], [], False, None, 612.0, 792.0, 0
             try:
                 # The lock is taken page by page, so people can keep reading while a file is processed.
                 with _engine:
                     page = doc[i]
                     w, h, turn = *page.get_size(), page.get_rotation()
                     lines = _text_layer(page)
+                    figures = _figures(page)
                     needs_ocr = sum(len(x.text.strip()) for x in lines) < 40 and _has_image(page)
                     image = page.render(scale=200 / 72, grayscale=True).to_pil().copy() if needs_ocr else None
                     page.close()
@@ -238,7 +241,8 @@ def parse(path: Path, on_page=None) -> Parsed:
             except (pdfium.PdfiumError, ValueError) as e:
                 log.warning("page %s failed: %s", i + 1, type(e).__name__)
                 problem = "This page could not be read."
-            pages.append(Page(i + 1, w, h, ocr=used_ocr, rotation=turn, error=problem))
+            pages.append(Page(i + 1, w, h, ocr=used_ocr, rotation=turn, error=problem,
+                              figures=[] if used_ocr else figures))
             content.append(lines)
             if on_page:
                 on_page(i + 1, count)
@@ -304,6 +308,15 @@ def _tables(path: Path, pages: list[Page], text: str) -> list[Cell]:
     except Exception as e:  # noqa: BLE001
         # The text is already safe, so a table that can't be read is not worth failing the file.
         log.warning("tables skipped: %s", type(e).__name__)
+    for page in pages:
+        # Tables without ruled lines, found by how their columns line up.
+        known = [{"table_no": c.table, "row_no": c.row, "col_no": c.col, "box": c.box, "content": c.text} for c in out
+                 if c.page == page.number]
+        for b in layout.blocks([(ln.start, ln.end, ln.runs) for ln in page.lines], text, known):
+            if b["type"] == "table" and not any(tuple(b["box"]) == tuple(k) for k in (t["box"] for t in layout.ruled(known))):
+                out += _labelled([Cell(count, page.number, r, c, tuple(round(v, 4) for v in x["box"]), x["start"], x["end"], x["text"])
+                                  for r, row in enumerate(b["grid"]) for c, x in enumerate(row) if x["box"]])
+                count += 1
     return out
 
 
@@ -322,6 +335,18 @@ def _labelled(cells: list[Cell]) -> list[Cell]:
         c.col_label = head.get(c.col, "") if c.row else ""
         c.row_label = side.get(c.row, "") if c.col else ""
     return cells
+
+
+def _figures(page: pdfium.PdfPage) -> list[list[float]]:
+    """Pictures on a page large enough to matter, as fractions of it."""
+    convert, out = _to_display(page), []
+    for obj in page.get_objects(filter=[raw.FPDF_PAGEOBJ_IMAGE], max_depth=3):
+        x0, y0, x1, y1 = obj.get_bounds()
+        (ax, ay), (bx, by) = convert(x0, y0), convert(x1, y1)
+        box = [max(0.0, min(ax, bx)), max(0.0, min(ay, by)), min(1.0, max(ax, bx)), min(1.0, max(ay, by))]
+        if (box[2] - box[0]) * (box[3] - box[1]) > 0.008:
+            out.append([round(v, 4) for v in box])
+    return out[:12]
 
 
 def _has_image(page: pdfium.PdfPage) -> bool:

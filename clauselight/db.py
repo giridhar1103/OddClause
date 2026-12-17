@@ -71,6 +71,7 @@ create table if not exists pages (
 );
 alter table pages add column if not exists rotation int not null default 0;
 alter table pages add column if not exists error text;
+alter table pages add column if not exists figures jsonb not null default '[]';
 
 create table if not exists cells (
   document_id uuid not null references documents on delete cascade,
@@ -231,6 +232,23 @@ create table if not exists jobs (
   created_at timestamptz not null default now()
 );
 create index if not exists jobs_waiting on jobs(kind, status, run_after);
+
+create table if not exists runs (
+  id bigint generated always as identity primary key,
+  workspace_id uuid not null references workspaces on delete cascade,
+  document_id uuid references documents on delete cascade,
+  stage text not null,
+  ms int not null,
+  n int not null default 0,
+  kept int,
+  tokens_in int not null default 0,
+  tokens_out int not null default 0,
+  detail jsonb not null default '{}',
+  created_at timestamptz not null default now()
+);
+create index if not exists runs_workspace on runs(workspace_id);
+alter table workspaces add column if not exists visitor text not null default '';
+alter table workspaces add column if not exists awaiting int not null default 0;
 
 -- Clauses from 510 public contracts, labelled by lawyers (CUAD). Used for comparison.
 create table if not exists library (
