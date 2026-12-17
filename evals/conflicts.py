@@ -88,7 +88,13 @@ def score(raw: list[dict], made: list[folders.Folder], extras: dict[str, bool]) 
 # Findings that match no planted conflict, read against the documents: True if a careful reader would agree.
 EXTRAS: dict[str, bool] = {}
 
-REVIEW: list[str] = []
+REVIEW = [
+    "One run, on two folders written and committed before the detector saw them. Nothing was changed afterwards.",
+    "An earlier version scored 10 of 14 on two other folders. Its misses led to a redesign, so those folders now count as practice and "
+    "are no longer reported here. On all five practice folders the new version finds 36 of 39 and falls for 1 of 36 traps.",
+    "These folders are short and tidy, and one person wrote both the documents and the answer key. Expect a lower score on long or "
+    "scanned papers.",
+]
 
 
 def main() -> None:

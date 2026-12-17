@@ -54,3 +54,10 @@ at once could hang the server. Rendered pages are kept on disk, so the lock is r
 
 **Retries are for outages.** A failed model call is tried again later. A bug is not, because it would fail
 the same way and pay for the model each time.
+
+## Why the LLM no longer reads every statement
+
+The first version asked the model to extract claims and then judged up to 240 pairs. On an 18 page file that was about
+180,000 tokens, more than twenty times the text itself. Rules now take statements out, a small local NLI model flags
+likely clashes, and the LLM sees one compact sheet and a handful of groups. Asking it to line statements up by matter
+first, instead of asking for conflicts directly, raised the practice score from 31 to 36 of 39 and shortened its replies.

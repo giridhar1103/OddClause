@@ -6,27 +6,28 @@ questions and get answers with the sentence behind them, and a warning when that
 
 Live: https://api.giriworks.com/clauselight/
 
-It runs on a four core server with no GPU. Parsing, embedding, search, reranking, arithmetic, dates and
-units are all local. A language model reads claims, judges meaning and writes answers, and which model is
-a line of configuration.
+It runs on a four core server with no GPU. Parsing, layout, embedding, contradiction screening, search,
+reranking, arithmetic, dates and units are all local. A language model is called only to line statements
+up, judge the doubtful ones and write answers, and which model is a line of configuration.
 
 ## How a conflict is found
 
 ```
-PDF -> words with positions -> clauses -> claims (one value or one rule each, tied to their words)
-                                            |
-     candidate pairs  <- same matter: embeddings, topic, entity, differing values
+PDF -> words with positions -> layout blocks -> clauses -> statements (by rules, no LLM)
+                                                               |
+     NLI screen       <- local DeBERTa-v3: which statements could contradict each other
             |
-     first look       <- loose on purpose: anything doubtful is kept
+     align by matter  <- LLM, one sheet for the whole set, answers mostly in numbers
             |
-     groups           <- one dispute in five documents is one finding
-            |
-     second reader    <- strict: sees the text around every source and tries to prove the conflict wrong
+     verify           <- LLM judge: sees the text around every source and tries to prove the conflict wrong
             |
      code             <- finds each quote on the page, recompares the values, checks who prevails
             |
      finding -> your decision -> history you can undo
 ```
+
+The first version used the LLM to extract statements and to compare them pair by pair. An 18 page document
+cost about 180,000 tokens. The same file now costs about 24,000, counted the same way.
 
 Four rules shape it:
 
@@ -37,9 +38,10 @@ Four rules shape it:
 
 | Part | What it does | Where |
 |---|---|---|
-| Read | Text by PDFium, word by word, correct under rotation and cropping. Scans go through Tesseract. Ruled tables are kept cell by cell. | `pdf.py` |
+| Read | Text by PDFium, word by word, correct under rotation and cropping. Scans go through Tesseract. Tables are kept cell by cell. | `pdf.py` |
+| Layout | Headings, paragraphs, lists, figures and tables, including tables without ruled lines. No model. | `layout.py` |
 | Split | Follows the document's own numbering, even when it runs inline. | `chunking.py` |
-| Claims | Single statements with value, conditions, exceptions and dates. One that can't be found on the page is dropped. Names for the same party are joined. | `claims.py` |
+| Statements | One rule or value each, with its amounts, conditions and place on the page, taken out by rules. Names for the same party are joined. | `claims.py` |
 | Values | Amounts, dates, periods and measures, compared with units. Column totals. Sums in answers. | `values.py` |
 | Conflicts | The pipeline above, run only for what is new when a document is added. | `conflicts.py` |
 | Without a model | Copies, versions, missing attachments, amendments without their agreement, wrong totals. | `structure.py` |
@@ -47,7 +49,8 @@ Four rules shape it:
 | Answers | A LangGraph flow: search, read, search again if needed, check every quote and number, redraft once. | `answer.py` |
 | Probes | "What disagrees with this?", checking a pasted text, and asking about a drawn box. | `probe.py` |
 | Review | Decisions with undo, findings reopened by new evidence, what-if without a document, private copies, reports. | `workspace.py`, `report.py` |
-| Jobs | A queue in PostgreSQL. Interrupted work resumes, and no pair is judged twice. | `ingest.py` |
+| Jobs | A queue in PostgreSQL. Interrupted work resumes, and a batch of files is compared once. | `ingest.py` |
+| Accounting | Time, items and tokens for every stage, and a daily allowance per visitor and for the site. | `runs.py` |
 | Serve | FastAPI, a React workspace, and an MCP server so other assistants can list conflicts. | `api.py`, `mcp_server.py` |
 
 Every run is traced with OpenTelemetry to Arize Phoenix. Traces hold timings and counts, never document
@@ -56,6 +59,18 @@ text.
 ## Accuracy
 
 Full tables are on the [accuracy page](https://api.giriworks.com/clauselight/#/accuracy).
+
+**Are the conflicts real?** Two folders, nine documents, written and committed before the detector saw them,
+then run once:
+
+| | |
+|---|---|
+| Planted conflicts found | 13 of 13 |
+| Traps left alone | 14 of 14 |
+| False alarms | 0 |
+
+These folders are short and tidy, and one person wrote both the documents and the answer key. On the five
+practice folders it finds 36 of 39 and falls for 1 of 36 traps.
 
 **Is the right clause found?** 388 questions over 48 contracts from LegalBench-RAG (CUAD and
 ContractNLI), answer spans marked by lawyers. Share of the marked text found in the top 8 passages:
@@ -77,6 +92,8 @@ on clauses the contract doesn't have. Scored from the lawyers' labels, with no j
 |---|---|
 | Clause is there, and the answer quoted it | 18 of 18 |
 | Clause is missing, and the answer said so | 13 of 18 |
+
+This was measured before answers were cut down to fewer passages to save tokens, and hasn't been repeated since.
 
 One of the five misses was a real mistake, since fixed: it presented a notice not to renew as a right
 to leave at any time. The other four explained a related clause and were fair when read in full.
