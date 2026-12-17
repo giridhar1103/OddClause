@@ -190,3 +190,18 @@ def test_neighbouring_rules_are_separate_findings(monkeypatch):
     assert conflicts.repeats(1, at(930, 560), "Client data stored in US or also in Ireland")
     assert conflicts.repeats(1, at(1010, 510), "Anything that quotes the same words")
     assert not conflicts.repeats(1, at(1010, 5000), "Client data stored in US or also in Ireland")
+
+
+def test_a_lower_document_cannot_excuse_a_ban():
+    docs = {"a": {"text": "The Supplier may not use subcontractors without consent.", "title": "Agreement", "profile": {}},
+            "b": {"text": "Brightwell may engage subcontractors for testing.", "title": "Order", "profile": {}}}
+    group = [claim(1, "a", (1, 0), docs["a"]["text"], modality="must not"), claim(2, "b", (1, 0), docs["b"]["text"], modality="may")]
+
+    def judged():
+        return conflicts.settle(verdict("may not use subcontractors", "may engage subcontractors", verdict="rejected",
+                                        category="valid exception"), group, docs)
+
+    got = judged()
+    assert (got["verdict"], got["category"]) == ("uncertain", "potential contradiction")
+    docs["b"]["profile"]["changes"] = "Agreement"
+    assert judged()["verdict"] == "rejected"

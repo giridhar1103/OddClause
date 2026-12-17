@@ -360,6 +360,18 @@ def place(quote: str, named: dict, g: list[dict], docs: dict) -> tuple[dict, int
     return None
 
 
+def excused_elsewhere(g: list[dict], docs: dict) -> bool:
+    """A ban in one document and a permission in another, where neither is an amendment.
+
+    An exception has to come from a document able to make one. Otherwise a person should look at it.
+    """
+    bans = {c["document_id"] for c in g if c["modality"] == "must not"}
+    allows = {c["document_id"] for c in g if c["modality"] == "may"}
+    if not bans or not allows or bans & allows:
+        return False
+    return not any((docs[d].get("profile") or {}).get("changes") for d in bans | allows)
+
+
 def settle(v: dict | None, g: list[dict], docs: dict) -> dict | None:
     """Hold a verdict to the text: find its quotes on the page and recompute its numbers."""
     if v is None:
@@ -382,6 +394,9 @@ def settle(v: dict | None, g: list[dict], docs: dict) -> dict | None:
         # "Conflicting" against a source that only "supports" the prevailing rule is still two sides.
         sides += [s for s in sources if s["stance"] == "supporting"][:1]
     v["sources"] = sources = [s for s in sources if s["stance"] != "context"]
+    if v["category"] == "valid exception" and excused_elsewhere(g, docs):
+        v.update(verdict="uncertain", category="potential contradiction",
+                 recomputed="one document allows what another forbids, and neither says it changes the other")
     if v["verdict"] == "rejected" or v["category"] not in PUBLISHED:
         v["verdict"] = "rejected"
         return v
