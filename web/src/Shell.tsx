@@ -6,7 +6,7 @@ import { BRAND } from "./brand";
 export function Logo() {
   return (
     <a className="logo" href="#/" aria-label={`${BRAND.name} home`}>
-      {BRAND.first}<mark>{BRAND.second}</mark>
+      <mark>{BRAND.first}</mark>{BRAND.second}
     </a>
   );
 }

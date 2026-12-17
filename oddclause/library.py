@@ -1,6 +1,6 @@
 """Build the comparison library from CUAD: 510 public contracts with clauses labelled by lawyers.
 
-  python -m clauselight.library
+  python -m oddclause.library
 """
 
 from __future__ import annotations

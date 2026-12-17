@@ -1,7 +1,7 @@
 import numpy as np
 
-from clauselight.retrieval import BM25, rrf, tokens, top
 from evals.legalbench import score
+from oddclause.retrieval import BM25, rrf, tokens, top
 
 
 def test_stemming_joins_word_forms():

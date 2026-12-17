@@ -1,4 +1,4 @@
-"""The HTTP API against a real database. Set CLAUSELIGHT_TEST_DB to run."""
+"""The HTTP API against a real database. Set ODDCLAUSE_TEST_DB to run."""
 
 import os
 import time
@@ -6,8 +6,8 @@ import time
 import numpy as np
 import pytest
 
-URL = os.environ.get("CLAUSELIGHT_TEST_DB")
-pytestmark = pytest.mark.skipif(not URL, reason="needs CLAUSELIGHT_TEST_DB")
+URL = os.environ.get("ODDCLAUSE_TEST_DB")
+pytestmark = pytest.mark.skipif(not URL, reason="needs ODDCLAUSE_TEST_DB")
 
 
 class FakeModel:
@@ -26,7 +26,7 @@ def app(tmp_path_factory):
     import psycopg
     from fastapi.testclient import TestClient
 
-    from clauselight import api, config, db, models
+    from oddclause import api, config, db, models
     values = {"db": URL, "data": tmp_path_factory.mktemp("data"), "visitor_uploads": 3}
     for name, value in values.items():
         object.__setattr__(config.settings, name, value)
@@ -48,7 +48,7 @@ def clients(app):
     """Two visitors with separate cookies, and fresh daily limits."""
     from fastapi.testclient import TestClient
 
-    from clauselight import db
+    from oddclause import db
     db.run("delete from usage")
     return TestClient(app), TestClient(app)
 
@@ -74,7 +74,7 @@ def wait(client, ws):
 
 
 def finding(ws, docs, title="30 or 45 days"):
-    from clauselight import db
+    from oddclause import db
     f = db.row("insert into findings (workspace_id, category, title, verification) values (%s, 'direct contradiction', %s, "
                "'verified') returning id", ws, title)["id"]
     for i, d in enumerate(docs):
@@ -108,7 +108,7 @@ def test_a_set_is_private(clients, files):
 
 
 def test_a_sample_can_be_read_and_copied_but_not_changed(clients, files):
-    from clauselight import db, ingest
+    from oddclause import db, ingest
     mine, other = clients
     ws, (a, b) = new_set(mine, *files)
     wait(mine, ws)
@@ -154,7 +154,7 @@ def test_decisions_can_be_undone_and_redone(clients, files):
 def test_deleting_a_document_removes_what_depended_on_it(clients, files):
     from psycopg.types.json import Jsonb
 
-    from clauselight import db, ingest
+    from oddclause import db, ingest
     mine, _ = clients
     ws, (a, b) = new_set(mine, *files)
     wait(mine, ws)
@@ -185,7 +185,7 @@ def test_limits_and_file_checks(clients, files):
 
 
 def test_expired_sets_are_purged(clients, files):
-    from clauselight import db, ingest
+    from oddclause import db, ingest
     mine, _ = clients
     ws, (doc, _) = new_set(mine, *files)
     wait(mine, ws)
@@ -231,7 +231,7 @@ def test_mcp_needs_a_valid_link(clients):
 def test_daily_allowance_is_shown_and_enforced(clients, files, monkeypatch):
     from dataclasses import replace
 
-    from clauselight import api
+    from oddclause import api
 
     mine, _ = clients
     before = mine.get("/api/info").json()["allowance"]["analyses"]

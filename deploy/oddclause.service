@@ -1,0 +1,15 @@
+[Unit]
+Description=OddClause
+After=network.target postgresql.service
+
+[Service]
+Environment=ODDCLAUSE_ENV_FILE=/etc/oddclause.env
+Environment=HF_HUB_OFFLINE=1
+WorkingDirectory=/srv/oddclause
+ExecStart=/srv/oddclause/venv/bin/uvicorn oddclause.api:app --host 127.0.0.1 --port 8060 --no-access-log
+Restart=always
+RestartSec=3
+MemoryMax=1400M
+
+[Install]
+WantedBy=multi-user.target

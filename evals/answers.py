@@ -22,8 +22,8 @@ from pathlib import Path
 
 from huggingface_hub import HfApi, hf_hub_download
 
-from clauselight import db, ingest, llm, seed, verify
-from clauselight.answer import Answerer
+from oddclause import db, ingest, llm, seed, verify
+from oddclause.answer import Answerer
 
 from . import legalbench
 

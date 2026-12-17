@@ -10,14 +10,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr &
 RUN useradd --create-home app
 WORKDIR /app
 COPY requirements.lock pyproject.toml ./
-COPY clauselight/ clauselight/
+COPY oddclause/ oddclause/
 COPY evals/ evals/
 RUN pip install --no-cache-dir -r requirements.lock && pip install --no-cache-dir --no-deps -e .
 COPY --from=web /web/dist web/dist
-ENV CLAUSELIGHT_DATA=/data
+ENV ODDCLAUSE_DATA=/data
 RUN mkdir /data && chown app /data
 USER app
 # Fetch the two small models at build time so the first start needs no network.
-RUN python -c "from clauselight import models; models.embedder(); models.reranker()"
+RUN python -c "from oddclause import models; models.embedder(); models.reranker()"
 EXPOSE 8060
-CMD ["uvicorn", "clauselight.api:app", "--host", "0.0.0.0", "--port", "8060"]
+CMD ["uvicorn", "oddclause.api:app", "--host", "0.0.0.0", "--port", "8060"]

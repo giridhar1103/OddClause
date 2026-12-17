@@ -1,7 +1,7 @@
 [project]
-name = "clauselight"
+name = "oddclause"
 version = "0.1.0"
-description = "Ask questions about a contract and see the exact sentence behind every answer"
+description = "Find where a set of documents contradicts itself, with both originals side by side"
 requires-python = ">=3.12"
 dependencies = [
   "fastapi", "uvicorn[standard]", "python-multipart", "httpx",
@@ -17,8 +17,8 @@ dev = ["pytest", "ruff"]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 [tool.setuptools]
-packages = ["clauselight"]
-package-data = { clauselight = ["adapter.npy"] }
+packages = ["oddclause"]
+package-data = { oddclause = ["adapter.npy"] }
 [tool.ruff]
 line-length = 120
 [tool.ruff.lint]

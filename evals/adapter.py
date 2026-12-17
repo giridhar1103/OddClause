@@ -21,9 +21,9 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from clauselight import models
-from clauselight.chunking import clause, contextual
-from clauselight.retrieval import BM25, rrf, top
+from oddclause import models
+from oddclause.chunking import clause, contextual
+from oddclause.retrieval import BM25, rrf, top
 
 from . import legalbench
 from .retrieval import embed, title_of

@@ -1,7 +1,7 @@
 """Load the sample sets: one written for this app, and public filings from CUAD (CC BY 4.0).
 
-  python -m clauselight.seed            every set
-  python -m clauselight.seed NETGEAR    only sets whose name contains this
+  python -m oddclause.seed            every set
+  python -m oddclause.seed NETGEAR    only sets whose name contains this
 """
 
 import sys

@@ -17,9 +17,9 @@ from pathlib import Path
 
 import numpy as np
 
-from clauselight import models
-from clauselight.chunking import STRATEGIES, contextual
-from clauselight.retrieval import BM25, rrf, top
+from oddclause import models
+from oddclause.chunking import STRATEGIES, contextual
+from oddclause.retrieval import BM25, rrf, top
 
 from . import legalbench
 

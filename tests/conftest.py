@@ -1,3 +1,3 @@
 import os
 
-os.environ.setdefault("CLAUSELIGHT_PROVIDERS", "/nonexistent.json")
+os.environ.setdefault("ODDCLAUSE_PROVIDERS", "/nonexistent.json")

@@ -29,7 +29,7 @@ import httpx
 from . import runs
 from .config import settings
 
-_slots = threading.BoundedSemaphore(int(os.environ.get("CLAUSELIGHT_LLM_CONCURRENCY", "3")))
+_slots = threading.BoundedSemaphore(int(os.environ.get("ODDCLAUSE_LLM_CONCURRENCY", "3")))
 
 
 class LLMError(Exception):
@@ -111,7 +111,7 @@ def _command(p: dict, system: str, prompt: str, schema: dict) -> tuple[str, int,
                   "{schema_file}": str(schema_file), "{schema_json}": json.dumps(schema)}
         argv = [values.get(a, a) for a in p["argv"]]
         # The runtime gets only what it needs, never this service's own secrets.
-        env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUSELIGHT_")}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("ODDCLAUSE_")}
         try:
             proc = subprocess.run(argv, input=prompt, capture_output=True, text=True, cwd=td,
                                   timeout=p.get("timeout", 120), env=env)

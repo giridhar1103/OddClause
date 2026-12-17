@@ -66,7 +66,7 @@ const DEFAULTS: Prefs = {
 
 export function readPrefs(): Prefs {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("clauselight") ?? "{}") };
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem("oddclause") ?? "{}") };
   } catch {
     return DEFAULTS;
   }
@@ -124,7 +124,7 @@ export function Provider({ id, view, item, children }: { id: string; view: strin
   }, [busy, id, refresh]);
   useEffect(() => {
     document.documentElement.dataset.theme = prefs.dark ? "dark" : "light";
-    localStorage.setItem("clauselight", JSON.stringify(prefs));
+    localStorage.setItem("oddclause", JSON.stringify(prefs));
   }, [prefs]);
   useEffect(() => {
     if (!toast) return;

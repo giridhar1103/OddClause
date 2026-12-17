@@ -13,7 +13,7 @@ import json
 import time
 from pathlib import Path
 
-from clauselight import db, folders, ingest, workspace
+from oddclause import db, folders, ingest, workspace
 
 from .conflict_folders import FOLDERS
 

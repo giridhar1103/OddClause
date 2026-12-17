@@ -12,7 +12,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 3s --health-retries 20
     env:
-      CLAUSELIGHT_TEST_DB: postgresql://postgres:ci@localhost:5432/postgres
+      ODDCLAUSE_TEST_DB: postgresql://postgres:ci@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

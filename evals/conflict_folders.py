@@ -5,7 +5,7 @@ and `venue` were written after that and run once, so they are the ones reported.
 and trap was decided while writing the text.
 """
 
-from clauselight.folders import Folder
+from oddclause.folders import Folder
 
 
 def lease() -> Folder:

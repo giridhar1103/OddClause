@@ -1,6 +1,6 @@
 import pytest
 
-from clauselight.chunking import STRATEGIES, clause, contextual, headings
+from oddclause.chunking import STRATEGIES, clause, contextual, headings
 
 INLINE = ("This Agreement is made between A and B. ARTICLE 5 -- COMPENSATION "
           "5.1 Payment for Services. "

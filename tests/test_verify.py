@@ -1,4 +1,4 @@
-from clauselight import verify
+from oddclause import verify
 
 TEXT = ("Client may terminate this Agreement on thirty (30) days\nwritten notice without cause. "
         "The non-\nexclusive licence ends on “termination” of this Agreement.")

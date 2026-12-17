@@ -5,8 +5,8 @@ import pytest
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
 
-from clauselight import pdf
-from clauselight.config import settings
+from oddclause import pdf
+from oddclause.config import settings
 
 LINES = ["1. Term. This agreement lasts two years from the date of signature below.",
          "2. Notice. Either party may end it on sixty days written notice to the other.",

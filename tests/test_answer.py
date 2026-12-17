@@ -2,8 +2,8 @@
 
 import pytest
 
-from clauselight import answer, llm
-from clauselight.search import Passage
+from oddclause import answer, llm
+from oddclause.search import Passage
 
 TEXT = ("1. Term. This agreement lasts two years. "
         "2. Notice. Either party may end it on 60 days notice. "

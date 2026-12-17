@@ -1,6 +1,6 @@
 import pytest
 
-from clauselight.values import calculate, check_sums, read, relation, word_number
+from oddclause.values import calculate, check_sums, read, relation, word_number
 
 
 def one(text):
@@ -79,7 +79,7 @@ def test_spreadsheet_keeps_numbers_and_disarms_formulas():
 
     from openpyxl import load_workbook
 
-    from clauselight.probe import markdown, spreadsheet
+    from oddclause.probe import markdown, spreadsheet
     rows = [["Item", "Fee"], ["=cmd()", "$1,200.50"], ["", "n/a"]]
     cells = [[c.value for c in r] for r in load_workbook(io.BytesIO(spreadsheet(rows))).active.rows]
     assert cells == [["Item", "Fee"], ["'=cmd()", 1200.5], [None, "n/a"]]

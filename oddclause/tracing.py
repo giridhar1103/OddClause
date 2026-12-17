@@ -22,12 +22,12 @@ def tracer():
     if settings.phoenix:
         try:
             from phoenix.otel import register
-            provider = register(project_name="clauselight", endpoint=settings.phoenix, batch=True,
+            provider = register(project_name="oddclause", endpoint=settings.phoenix, batch=True,
                                 set_global_tracer_provider=True, verbose=False)
-            return provider.get_tracer("clauselight")
+            return provider.get_tracer("oddclause")
         except Exception as e:  # noqa: BLE001
             log.warning("tracing disabled: %s", e)
-    return trace.get_tracer("clauselight")
+    return trace.get_tracer("oddclause")
 
 
 @contextmanager

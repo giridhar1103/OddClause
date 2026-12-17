@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from clauselight import conflicts, structure
+from oddclause import conflicts, structure
 
 
 class Vec:

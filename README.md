@@ -1,10 +1,10 @@
-# ClauseLight
+# OddClause
 
 Find where a set of documents disagrees. Upload an agreement with its amendments, orders and invoices,
 and see every conflict side by side on the original pages, with the exact words highlighted. Ask
 questions and get answers with the sentence behind them, and a warning when that sentence is in dispute.
 
-Live: https://api.giriworks.com/clauselight/
+Live: https://giriworks.com/oddclause/
 
 It runs on a four core server with no GPU. Parsing, layout, embedding, contradiction screening, search,
 reranking, arithmetic, dates and units are all local. A language model is called only to line statements
@@ -58,7 +58,7 @@ text.
 
 ## Accuracy
 
-Full tables are on the [accuracy page](https://api.giriworks.com/clauselight/#/accuracy).
+Full tables are on the [accuracy page](https://giriworks.com/oddclause/#/accuracy).
 
 **Are the conflicts real?** Two folders, nine documents, written and committed before the detector saw them,
 then run once:
@@ -102,10 +102,10 @@ to leave at any time. The other four explained a related clause and were fair wh
 
 ```sh
 cp providers.example.json providers.json     # any OpenAI-compatible endpoint, or Ollama
-export LLM_API_KEY=...  CLAUSELIGHT_SECRET=$(openssl rand -hex 32)
+export LLM_API_KEY=...  ODDCLAUSE_SECRET=$(openssl rand -hex 32)
 docker compose up --build
-docker compose exec app python -m clauselight.library   # comparison clauses, about 5 minutes
-docker compose exec app python -m clauselight.seed      # sample sets, uses the model
+docker compose exec app python -m oddclause.library   # comparison clauses, about 5 minutes
+docker compose exec app python -m oddclause.seed      # sample sets, uses the model
 ```
 
 Then open http://localhost:8060.
@@ -113,7 +113,7 @@ Then open http://localhost:8060.
 ## Tests and evals
 
 ```sh
-pytest                          # set CLAUSELIGHT_TEST_DB to include the API tests
+pytest                          # set ODDCLAUSE_TEST_DB to include the API tests
 python -m evals.retrieval       # every chunking and search setup, local, no language model
 python -m evals.conflicts       # planted conflicts and traps in folders the app never saw
 python -m evals.answers         # whole PDFs, end to end, scored against lawyers' labels

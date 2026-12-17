@@ -2,9 +2,9 @@
 
 from types import SimpleNamespace
 
-from clauselight import layout
-from clauselight.chunking import clause
-from clauselight.claims import modality, statements
+from oddclause import layout
+from oddclause.chunking import clause
+from oddclause.claims import modality, statements
 
 
 def page(*rows):

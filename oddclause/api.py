@@ -26,7 +26,7 @@ from .answer import Answerer
 from .config import settings
 
 log = logging.getLogger(__name__)
-COOKIE = "clauselight"
+COOKIE = "oddclause"
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web" / "dist"
 RESULTS = ROOT / "evals" / "results"     # published runs, kept in the repository
@@ -41,7 +41,7 @@ async def lifespan(_: FastAPI):
         yield
 
 
-app = FastAPI(title="ClauseLight", lifespan=lifespan, docs_url=None, redoc_url=None,
+app = FastAPI(title="OddClause", lifespan=lifespan, docs_url=None, redoc_url=None,
               openapi_url=None)
 
 

@@ -2,25 +2,25 @@ services:
   db:
     image: pgvector/pgvector:pg16
     environment:
-      POSTGRES_USER: clauselight
-      POSTGRES_PASSWORD: clauselight
+      POSTGRES_USER: oddclause
+      POSTGRES_PASSWORD: oddclause
     volumes: ["db:/var/lib/postgresql/data"]
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "clauselight"]
+      test: ["CMD", "pg_isready", "-U", "oddclause"]
       interval: 3s
       retries: 20
   init:
     image: pgvector/pgvector:pg16
     depends_on: { db: { condition: service_healthy } }
-    environment: { PGPASSWORD: clauselight }
-    command: psql -h db -U clauselight -c "create extension if not exists vector"
+    environment: { PGPASSWORD: oddclause }
+    command: psql -h db -U oddclause -c "create extension if not exists vector"
   app:
     build: .
     depends_on: { init: { condition: service_completed_successfully } }
     environment:
-      CLAUSELIGHT_DB: postgresql://clauselight:clauselight@db:5432/clauselight
-      CLAUSELIGHT_SECRET: ${CLAUSELIGHT_SECRET:?set a long random string}
-      CLAUSELIGHT_PROVIDERS: /providers.json
+      ODDCLAUSE_DB: postgresql://oddclause:oddclause@db:5432/oddclause
+      ODDCLAUSE_SECRET: ${ODDCLAUSE_SECRET:?set a long random string}
+      ODDCLAUSE_PROVIDERS: /providers.json
       LLM_API_KEY: ${LLM_API_KEY:-}
     volumes: ["data:/data", "./providers.json:/providers.json:ro"]
     ports: ["127.0.0.1:8060:8060"]
