@@ -1,7 +1,7 @@
 """Background work: reading files, taking claims from them, and analysing each workspace.
 
 Jobs live in the database, so a restart or a failed model call loses nothing. One thread does the CPU
-work and another waits on the model.
+work. The others mostly wait on the model, so several documents and several visitors move forward together.
 """
 
 from __future__ import annotations
@@ -23,8 +23,9 @@ from .pdf import PdfError, parse, render
 from .tracing import step
 
 log = logging.getLogger(__name__)
-_wake = {"read": threading.Event(), "think": threading.Event()}
-KINDS = {"read": ["ingest"], "think": ["claims", "terms", "analyse"]}
+KINDS = {"read": ["ingest"], "claims": ["claims", "terms"], "compare": ["analyse"]}
+THREADS = {"read": 1, "claims": 3, "compare": 2}
+_wake = {lane: threading.Event() for lane in KINDS}
 ATTEMPTS = 4
 
 
@@ -142,7 +143,7 @@ def _ingest(job: dict) -> None:
         db.enqueue("claims", job["workspace_id"], doc["id"])
     # The rest of the set can still be analysed without this file.
     db.enqueue("analyse", job["workspace_id"], delay=2)
-    _wake["think"].set()
+    _wake["claims"].set()
 
 
 def _claims(job: dict) -> None:
@@ -159,8 +160,8 @@ def _terms(job: dict) -> None:
 
 def _analyse(job: dict) -> None:
     ws = job["workspace_id"]
-    busy = db.row("select count(*) as n from jobs where workspace_id = %s and kind in ('ingest', 'claims') and "
-                  "status in ('queued', 'working')", ws)["n"]
+    busy = db.row("select count(*) as n from jobs where workspace_id = %s and id <> %s and (kind in ('ingest', 'claims') and "
+                  "status in ('queued', 'working') or kind = 'analyse' and status = 'working')", ws, job["id"])["n"]
     if busy:
         # The last file to finish starts the analysis, so a batch is compared once, not once per file.
         db.enqueue("analyse", ws, delay=5)
@@ -224,7 +225,7 @@ def want_terms(doc: dict) -> None:
     if doc["status"] == "ready" and doc["terms_status"] == "waiting":
         db.run("update documents set terms_status = 'working' where id = %s", doc["id"])
         db.enqueue("terms", doc["workspace_id"], doc["id"])
-        _wake["think"].set()
+        _wake["claims"].set()
 
 
 def purge() -> None:
@@ -260,14 +261,15 @@ def worker(lane: str) -> None:
 
 def start() -> None:
     recover()
-    for lane in KINDS:
-        threading.Thread(target=worker, args=(lane,), name=lane, daemon=True).start()
+    for lane, count in THREADS.items():
+        for n in range(count):
+            threading.Thread(target=worker, args=(lane,), name=f"{lane}-{n}", daemon=True).start()
 
 
 def drain() -> None:
     """Run every waiting job now. Used by the sample loader, evals and tests."""
     while True:
-        if run_next("read") or run_next("think"):
+        if any(run_next(lane) for lane in KINDS):
             continue
         if not db.row("select 1 from jobs where status = 'queued' limit 1"):
             return

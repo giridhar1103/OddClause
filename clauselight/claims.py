@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 from datetime import date
 
 from psycopg.types.json import Jsonb
@@ -14,6 +15,7 @@ from .tracing import step
 
 log = logging.getLogger(__name__)
 
+_naming = threading.Lock()
 BATCH_CHARS = 13_000
 TOPICS = ("payment, price, fee schedule, late payment, term length, renewal, termination, notice, "
           "liability, indemnity, insurance, intellectual property, confidentiality, data, "
@@ -139,7 +141,9 @@ def extract(doc: dict) -> int:
             found.append({**c, "spot": spot})
     unique = {(c["spot"][0], c["spot"][1], c["attribute"].lower()): c for c in found}
     found = list(unique.values())
-    names = resolve_entities(doc["workspace_id"], profile.get("entities", []))
+    with _naming:
+        # Documents are read side by side. Two that name the same new company must not both add it.
+        names = resolve_entities(doc["workspace_id"], profile.get("entities", []))
     vecs = models.embedder().passages([f"{c['topic']}. {c['attribute']}. {c['statement']}"
                                        for c in found])
     pages = db.rows("select number, start_char from pages where document_id = %s order by number",
