@@ -185,7 +185,10 @@ def texts(grid: list[list[dict]]) -> list[list[str]]:
 def numeric_columns(rows: list[list[str]]) -> list[bool]:
     """Columns that hold amounts, so they can be lined up on the right."""
     body = rows[1:] or rows
-    return [sum(bool(values.read(r[c])) and len(r[c].split()) <= 3 for r in body) > len(body) / 2 for c in range(len(rows[0]))] if rows else []
+    def amount(cell: str) -> bool:
+        return len(cell.split()) <= 3 and any(q.kind != "date" for q in values.read(cell))
+
+    return [sum(amount(r[c]) for r in body) > len(body) / 2 for c in range(len(rows[0]))] if rows else []
 
 
 def pick(found: list[dict], rect: list[float]) -> list[dict]:

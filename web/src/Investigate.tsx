@@ -3,17 +3,11 @@ import { useEffect, useMemo, useState } from "react";
 import { api, type Change, type Finding, type FindingDetail, type Source } from "./api";
 import { litFinding, type Pane, useStore } from "./store";
 
-export const FILTERS: { key: string; name: string; test: (f: Finding) => boolean }[] = [
+const STATES: { key: string; name: string; test: (f: Finding) => boolean }[] = [
   { key: "open", name: "Open", test: (f) => f.review === "open" },
   { key: "critical", name: "Critical", test: (f) => f.review === "open" && f.severity === "critical" },
-  { key: "numbers", name: "Numbers that differ", test: (f) => f.review === "open" && f.category === "numerical discrepancy" },
-  { key: "rules", name: "Rules that clash", test: (f) => f.review === "open" && f.category === "direct contradiction" },
-  { key: "outdated", name: "Out of date", test: (f) => f.review === "open" && f.category === "outdated information" },
-  { key: "missing", name: "Missing papers", test: (f) => f.review === "open" && f.category === "missing information" },
-  { key: "copies", name: "Copies and versions", test: (f) => f.review === "open" && f.category === "duplicate document" },
-  { key: "unsure", name: "Needs a decision", test: (f) => f.review === "open" && f.verification === "uncertain" },
-  { key: "resolved", name: "Resolved", test: (f) => !["open", "dismissed"].includes(f.review) },
-  { key: "dismissed", name: "Dismissed", test: (f) => f.review === "dismissed" },
+  { key: "unsure", name: "To decide", test: (f) => f.review === "open" && f.verification === "uncertain" },
+  { key: "done", name: "Resolved", test: (f) => f.review !== "open" },
 ];
 const NAMES: Record<string, string> = {
   "direct contradiction": "Contradiction", "numerical discrepancy": "Numbers differ", "outdated information": "Out of date",
@@ -23,6 +17,8 @@ const NAMES: Record<string, string> = {
 const CHECKED: Record<string, string> = {
   verified: "Checked twice against the original text", uncertain: "The documents don't settle this", computed: "Found by calculation",
 };
+
+const day = (iso: string) => new Date(`${iso}T00:00`).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 
 /** One entry per position taken, so five invoices saying the same thing read as one side. */
 function sides(f: Finding) {
@@ -36,8 +32,10 @@ export function Investigate() {
   const s = useStore();
   const [filter, setFilter] = useState("open");
   const [doc, setDoc] = useState("");
+  const [kind, setKind] = useState("");
   const [extra, setExtra] = useState<"" | "cleared" | "without">("");
-  const shown = useMemo(() => s.space.findings.filter((f) => FILTERS.find((x) => x.key === filter)!.test(f) && (!doc || f.sources.some((q) => q.document === doc))), [s.space.findings, filter, doc]);
+  const shown = useMemo(() => s.space.findings.filter((f) => STATES.find((x) => x.key === filter)!.test(f) && (!kind || f.category === kind) && (!doc || f.sources.some((q) => q.document === doc))), [s.space.findings, filter, kind, doc]);
+  const kinds = [...new Set(s.space.findings.map((f) => f.category))];
   const chosen = s.finding(s.item);
 
   useEffect(() => {
@@ -75,20 +73,19 @@ export function Investigate() {
         <button className="icon" onClick={() => step(false)} disabled={!s.space.can_undo || !s.space.mine} title="Undo (Ctrl Z)" aria-label="Undo the last decision"><Undo2 size={16} /></button>
         <button className="icon" onClick={() => step(true)} disabled={!s.space.can_redo || !s.space.mine} title="Redo" aria-label="Redo the last decision"><Redo2 size={16} /></button>
       </header>
-      {s.space.busy > 0 && <Progress />}
+      {s.space.busy > 0 && <p className="status-line" aria-live="polite"><i />{s.space.analysis === "working" && s.space.analysis_note ? s.space.analysis_note : "Reading the documents"}</p>}
       {s.space.analysis === "failed" && <p className="error">{s.space.analysis_note}</p>}
-      <div className="filters">
-        {FILTERS.map((x) => {
-          const n = s.space.findings.filter(x.test).length;
-          return n || x.key === "open" ? <button key={x.key} aria-pressed={filter === x.key} onClick={() => setFilter(x.key)}>{x.name}<b>{n}</b></button> : null;
-        })}
-        {s.space.documents.length > 1 && (
-          <select value={doc} onChange={(e) => setDoc(e.target.value)} aria-label="Only findings in">
-            <option value="">All documents</option>
-            {s.space.documents.map((d) => <option key={d.id} value={d.id}>{d.filename}</option>)}
-          </select>
-        )}
-      </div>
+      {s.space.findings.length > 0 && (
+        <>
+          <div className="states" role="group" aria-label="Show">{STATES.map((x) => (
+            <button key={x.key} aria-pressed={filter === x.key} data-tone={x.key} onClick={() => setFilter(x.key)}><b>{s.space.findings.filter(x.test).length}</b>{x.name}</button>
+          ))}</div>
+          <div className="filters">
+            <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind of finding"><option value="">Every kind</option>{kinds.map((k) => <option key={k} value={k}>{NAMES[k] ?? k}</option>)}</select>
+            {s.space.documents.length > 1 && <select value={doc} onChange={(e) => setDoc(e.target.value)} aria-label="Only findings in"><option value="">All documents</option>{s.space.documents.map((d) => <option key={d.id} value={d.id}>{d.filename}</option>)}</select>}
+          </div>
+        </>
+      )}
       <ul className="feed">
         {shown.map((f) => <li key={f.id}><FindingCard f={f} /></li>)}
       </ul>
@@ -109,28 +106,10 @@ export function Investigate() {
   );
 }
 
-/** What is happening to each document while the set is being compared. */
-function Progress() {
-  const s = useStore();
-  const comparing = s.space.analysis === "working";
-  const read = s.space.documents.every((d) => d.status === "failed" || d.facts_status === "ready" || d.facts_status === "failed");
-  return (
-    <div className="steps-box" aria-live="polite">
-      <ul>
-        {s.space.documents.map((d) => {
-          const done = d.facts_status === "ready";
-          return <li key={d.id} data-done={done}><i />{d.filename}<small>{d.status === "failed" ? "could not be read" : done ? `${d.claims} statements` : d.status === "ready" ? "reading its statements" : d.stage.toLowerCase()}</small></li>;
-        })}
-        <li data-done={false} data-wait={!read}><i />{comparing && s.space.analysis_note ? s.space.analysis_note : "Compare the documents"}</li>
-      </ul>
-      <p className="small">Four short documents take about two minutes. Findings appear here as they are confirmed, and you can already ask questions about documents that have been read.</p>
-    </div>
-  );
-}
-
 export function FindingCard({ f }: { f: Finding }) {
   const s = useStore();
-  const all = sides(f);
+  // One position for each document here. The finding itself lists every source.
+  const all = sides(f).filter((g, i, x) => x.findIndex((o) => o[0].document === g[0].document && o[0].stance === g[0].stance) === i);
   return (
     <button className="finding" data-severity={f.severity} onClick={() => s.go("investigate", f.id)}>
       <span className="tags">
@@ -264,8 +243,8 @@ function Detail({ f, prev, next }: { f: Finding; prev?: string; next?: string })
               <li key={i} data-mark={lit[i].mark}>
                 <button onClick={() => s.open(lit, i)}>
                   <b>{q.side}</b>
-                  <span>{q.before.slice(-110)} <mark data-mark={lit[i].mark}>{q.text}</mark> {q.after.slice(0, 110)}</span>
-                  <small>{q.filename}, page {q.page}{q.dated && `, dated ${q.dated}`}</small>
+                  <span>{q.before.length > 110 ? q.before.slice(-110).replace(/^\S*\s/, "") : q.before} <mark data-mark={lit[i].mark}>{q.text}</mark> {q.after.length > 110 ? q.after.slice(0, 110).replace(/\s\S*$/, "") : q.after}</span>
+                  <small>{q.filename}, page {q.page}{q.dated && `, ${day(q.dated)}`}</small>
                 </button>
               </li>
             ))}

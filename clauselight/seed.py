@@ -43,9 +43,11 @@ def load(name: str, note: str, files: list[tuple[str, bytes]]):
     for file, data in files:
         ingest.submit(ws, "sample", file, data, sample=True)
     ingest.drain()
-    for d in db.rows("select * from documents where workspace_id = %s", ws):
-        ingest.want_terms(d)
-    ingest.drain()
+    if len(files) < 3:
+        # The checklist is made for whole contracts. A folder of short papers has little to fill in.
+        for d in db.rows("select * from documents where workspace_id = %s", ws):
+            ingest.want_terms(d)
+        ingest.drain()
     r = db.row("select analysis, analysis_note, (select count(*) from findings where workspace_id = w.id and verification <> "
                "'rejected') as findings from workspaces w where id = %s", ws)
     print(name, r, flush=True)
@@ -53,8 +55,8 @@ def load(name: str, note: str, files: list[tuple[str, bytes]]):
 
 def main() -> None:
     db.init()
-    demo = folders.demo()
-    wanted = [(demo.name, demo.note, [(n, folders.pdf(b, n.rsplit(".", 1)[0])) for n, b in demo.files.items()])]
+    from evals.conflict_folders import equipment, lease
+    wanted = [(f.name, f.note, [(n, folders.pdf(b, n.rsplit(".", 1)[0])) for n, b in f.files.items()]) for f in (folders.demo(), lease(), equipment())]
     files = _files()
     for name, note, sources, names in REAL:
         wanted.append((name, note, [

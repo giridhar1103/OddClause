@@ -1,15 +1,19 @@
-import { Clock, FolderOpen, GitCompareArrows, Library as Lib, MessageSquare, Moon, Search, ShieldCheck, Sun } from "lucide-react";
+import { Activity, Clock, FolderOpen, GitCompareArrows, Library as Lib, MessageSquare, Moon, Search, ShieldCheck, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AreaPanel } from "./Area";
 import { Ask } from "./Ask";
 import { Investigate } from "./Investigate";
 import { Library, TaskPanel, Timeline, Verify } from "./Panels";
+import { Meter } from "./Meter";
+import { Run, RunReport } from "./Run";
 import { Logo } from "./Shell";
 import { Provider, useStore } from "./store";
 import { Viewers } from "./Viewer";
 
 const VIEWS = [
   { key: "investigate", name: "Investigate", icon: GitCompareArrows }, { key: "ask", name: "Ask", icon: MessageSquare },
-  { key: "verify", name: "Check a text", icon: ShieldCheck }, { key: "timeline", name: "Over time", icon: Clock }, { key: "library", name: "Documents", icon: Lib },
+  { key: "verify", name: "Fact check", icon: ShieldCheck }, { key: "timeline", name: "Timeline", icon: Clock }, { key: "library", name: "Documents", icon: Lib },
+  { key: "pipeline", name: "Pipeline", icon: Activity },
 ];
 
 export function SpaceApp({ id, view, item }: { id: string; view: string; item: string }) {
@@ -23,8 +27,14 @@ export function SpaceApp({ id, view, item }: { id: string; view: string; item: s
 function Layout() {
   const s = useStore();
   const [palette, setPalette] = useState(false);
+  const [watching, setWatching] = useState(true);
   const many = s.space.documents.length > 1;
   const view = s.view || (many ? "investigate" : "ask");
+  // The run is shown while it happens, until the reader opens a page or a finding.
+  const opened = s.panes.some((p) => p.lit.length);
+  useEffect(() => { if (opened || s.task) setWatching(false); }, [opened, s.task]);
+  useEffect(() => { if (!s.space.busy) setWatching(true); }, [s.space.busy]);
+  const running = s.space.busy > 0 && watching && !opened;
   const openCount = s.space.findings.filter((f) => f.review === "open").length;
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -53,6 +63,7 @@ function Layout() {
         <Logo />
         <a className="crumb" href="#/" title="All sets"><FolderOpen size={15} /><span>{s.space.name}</span></a>
         <button className="jump" onClick={() => setPalette(true)}><Search size={14} /><span>Go to anything</span><kbd>Ctrl K</kbd></button>
+        <Meter a={s.info?.allowance} />
         <button className="icon" onClick={() => s.setPrefs({ dark: !s.prefs.dark })} aria-label={s.prefs.dark ? "Use light colours" : "Use dark colours"}>{s.prefs.dark ? <Sun size={17} /> : <Moon size={17} />}</button>
         <div className="switch phone-only" role="group" aria-label="View"><button aria-pressed={!s.mobilePages} onClick={() => s.setMobilePages(false)}>Panel</button><button aria-pressed={s.mobilePages} onClick={() => s.setMobilePages(true)}>Pages</button></div>
       </header>
@@ -62,10 +73,10 @@ function Layout() {
         ))}
       </nav>
       <aside className="panel">
-        {s.task ? <TaskPanel task={s.task} /> : view === "ask" ? <Ask /> : view === "verify" ? <Verify /> : view === "timeline" ? <Timeline /> : view === "library" ? <Library /> : <Investigate />}
+        {s.task ? s.task.kind === "region" ? <AreaPanel task={s.task} /> : <TaskPanel task={s.task} /> : view === "ask" ? <Ask /> : view === "verify" ? <Verify /> : view === "timeline" ? <Timeline /> : view === "library" ? <Library /> : view === "pipeline" ? <RunReport /> : <Investigate />}
       </aside>
       <div className="splitter" onPointerDown={resize} role="separator" aria-orientation="vertical" aria-label="Resize the panel" />
-      <Viewers />
+      {running ? <Run onClose={() => setWatching(false)} /> : <Viewers />}
       {palette && <Palette onClose={() => setPalette(false)} />}
     </div>
   );

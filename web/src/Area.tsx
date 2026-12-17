@@ -13,6 +13,7 @@ function records(rows: string[][]) {
   const [head, ...body] = rows;
   return body.map((r) => Object.fromEntries(head.map((h, i) => [h || `column_${i + 1}`, r[i] ?? ""])));
 }
+const money = (x: string) => (Number.isFinite(Number(x)) ? Number(x).toLocaleString("en-US") : x);
 function save(name: string, body: BlobPart, type: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([body], { type }));
@@ -106,7 +107,7 @@ export function AreaPanel({ task }: { task: Task }) {
                   <tbody>{rows.slice(1).map((x, i) => <tr key={i} data-total={/^\s*(grand\s+)?total\b/i.test(x.slice(0, 2).join(" "))}>{x.map((c, j) => <td key={j} data-number={r.numeric?.[j]}>{c}</td>)}</tr>)}</tbody>
                 </table></div>
               ) : <pre className="code">{format === "json" ? JSON.stringify(records(rows), null, 2) : r.markdown}</pre>}
-              {r.has_total && (r.sums?.length ? r.sums.map((x) => <p key={x.column} className="sum-bad">"{x.column}" says {x.stated}, but the rows add up to {x.added}.</p>)
+              {r.has_total && (r.sums?.length ? r.sums.map((x) => <p key={x.column} className="sum-bad">"{x.column}" says {money(x.stated)}, but the rows add up to {money(x.added)}.</p>)
                 : <p className="sum-ok"><Check size={15} />The total matches its rows. Added up by code, not by a model.</p>)}
             </div>
           ) : r.text ? <blockquote className="area-text">{r.text}</blockquote> : <p className="nothing">There is no text here. It may be a picture.</p>}

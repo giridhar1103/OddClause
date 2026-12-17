@@ -228,6 +228,8 @@ def run_next(lane: str) -> bool:
         if job["attempts"] < ATTEMPTS and isinstance(e, (llm.LLMError, psycopg.OperationalError)):
             db.run("update jobs set status = 'queued', error = %s, run_after = now() + make_interval(secs => %s) "
                    "where id = %s", why, 8 * 3 ** job["attempts"], job["id"])
+            if job["kind"] == "analyse":
+                db.run("update workspaces set analysis_note = 'The model did not answer. Trying again shortly' where id = %s", job["workspace_id"])
             return True
         db.run("update jobs set status = 'failed', error = %s where id = %s", why, job["id"])
         _give_up(job)

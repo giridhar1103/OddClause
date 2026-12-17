@@ -85,7 +85,7 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
     if (at) {
       goal.current = at.rects[0];
       const wanted = width < 340 ? 2 : width < 600 ? 1.5 : 1;
-      if (wanted > zoom) setZoom(wanted);
+      setZoom((z) => (s.panes.length > 1 ? wanted : Math.max(z, wanted)));
       window.requestAnimationFrame(() => {
         const root = scroller.current;
         if (root && goal.current) root.scrollLeft = Math.max(0, ((goal.current[0] + Math.min(goal.current[2], goal.current[0] + 0.5)) / 2) * root.scrollWidth - root.clientWidth / 2);
@@ -93,7 +93,7 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
       });
     } else if (pane.page) scrollTo(pane.page);
   }, [doc, pane.nonce, scrollTo]);
-  useEffect(() => setZoom(1), [s.panes.length]);
+  useEffect(() => { if (s.panes.length === 1 && (scroller.current?.clientWidth ?? 0) >= 600) setZoom(1); }, [s.panes.length]);
   useEffect(() => {
     const at = hits?.[hit]?.boxes[0];
     if (at) scrollTo(at.page, at.rects[0][1]);
@@ -412,6 +412,8 @@ const PageView = memo(function PageView({ docId, count, page, zoom, marks, activ
   };
 
   const focus = marks.lit.find((l) => l.i === active);
+  // Two labels on neighbouring lines would cover each other, so the first one speaks for both.
+  const labelled = marks.lit.filter((l, i, all) => l.i === active || !all.some((o, j) => (j < i || o.i === active) && o !== l && Math.abs(o.rects[0][1] - l.rects[0][1]) < 0.035 && Math.abs(o.rects[0][0] - l.rects[0][0]) < 0.45));
   const selected = sel ? words.filter((w) => w[0] < sel.end && w[1] > sel.start) : [];
   const box = drag && between(drag.from, drag.to);
   const taking = box && size(box) > 0.0002 ? pick(data?.blocks ?? [], box) : [];
@@ -432,7 +434,7 @@ const PageView = memo(function PageView({ docId, count, page, zoom, marks, activ
           {l.rects.map((r, j) => (
             <span key={j} className="lit" data-mark={l.mark} data-active={l.i === active} style={{ ...place(r), opacity: strength, animationDelay: `${j * 60}ms` }} />
           ))}
-          {l.label && <em className="lit-label" data-mark={l.mark} data-room={l.rects[0][0] > 0.3} style={{ left: `${l.rects[0][0] * 100}%`, top: `${(l.rects[0][0] > 0.3 ? l.rects[0][1] : l.rects[l.rects.length - 1][3]) * 100}%` }}>{l.label}</em>}
+          {l.label && labelled.includes(l) && <em className="lit-label" data-mark={l.mark} data-room={l.rects[0][0] > 0.3} style={{ left: `${l.rects[0][0] * 100}%`, top: `${(l.rects[0][0] > 0.3 ? l.rects[0][1] : l.rects[l.rects.length - 1][3]) * 100}%` }}>{l.label}</em>}
         </Fragment>
       ))}
       {selected.map((w) => <span key={w[0]} className="picked" style={place(w.slice(2, 6) as Rect, 0.15)} />)}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, type Checked, type Probe, type Term, type TimelineData } from "./api";
 import { Cites } from "./Ask";
 import { plain, type Task, useStore } from "./store";
+import { send } from "./upload";
 import { useDoc } from "./Viewer";
 
 // -- what disagrees with this ----------------------------------------------------------------------------
@@ -19,7 +20,7 @@ export function TaskPanel({ task }: { task: Task }) {
     let gone = false;
     setR(null);
     setError("");
-    api.disagree(s.space.id, task.text, task.origin).then((x) => !gone && setR(x)).catch((e: Error) => !gone && setError(e.message));
+    api.disagree(s.space.id, task.text, task.origin).then((x) => { if (!gone) setR(x); s.recount(); }).catch((e: Error) => !gone && setError(e.message));
     return () => { gone = true; };
   }, [task, s.space.id]);
   const dated = r?.items.filter((i) => i.dated && i.relation !== "different scope").sort((a, b) => a.dated.localeCompare(b.dated));
@@ -64,7 +65,7 @@ export function Verify() {
     setBusy(true);
     setError("");
     setR(null);
-    try { setR(await api.verify(s.space.id, t)); } catch (e) { setError((e as Error).message); }
+    try { setR(await api.verify(s.space.id, t)); s.recount(); } catch (e) { setError((e as Error).message); }
     setBusy(false);
   };
   useEffect(() => {
@@ -74,7 +75,7 @@ export function Verify() {
   });
   return (
     <div className="scroll">
-      <header className="panel-head"><h2>Check a text</h2></header>
+      <header className="panel-head"><h2>Fact check</h2></header>
       <p>Paste an email, a summary or anything else. Each sentence is checked against the documents.</p>
       <textarea className="paste" rows={6} value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} aria-label="Text to check" placeholder="Our agreement lasts two years, and invoices are due after 30 days." />
       <button className="button" disabled={busy || text.trim().length < 8} onClick={() => run(text)}><ShieldCheck size={16} />{busy ? "Checking" : "Check it"}</button>
@@ -96,7 +97,7 @@ export function Timeline() {
   if (!t) return <div className="scroll"><p className="working">Putting the documents in order</p></div>;
   return (
     <div className="scroll">
-      <header className="panel-head"><h2>Over time</h2></header>
+      <header className="panel-head"><h2>Timeline</h2></header>
       <ol className="dates big">{t.documents.map((d) => (
         <li key={d.id}><button onClick={() => s.openDoc(d.id, 1)}><time>{d.effective_from ?? d.dated ?? "No date"}</time><b>{d.title}</b><small>{[d.kind, d.state === "draft" && "draft", d.changes && `changes ${d.changes}`, d.effective_until && `until ${d.effective_until}`].filter(Boolean).join(", ")}</small></button></li>
       ))}</ol>
@@ -118,10 +119,9 @@ export function Library() {
   const [names, setNames] = useState(false);
   const add = async (files: FileList | File[]) => {
     setError("");
-    for (const f of [...files]) {
-      try { await api.upload(s.space.id, f, s.info); } catch (e) { setError(`${f.name}: ${(e as Error).message}`); break; }
-    }
+    await send(s.space.id, [...files], s.info, s.refresh, s.space.documents.length).catch((e: Error) => setError(e.message));
     s.refresh();
+    s.recount();
   };
   const remove = async (id: string, name: string) => {
     if (!window.confirm(`Delete ${name}? Findings and answers that rely on it go too.`)) return;
@@ -175,14 +175,18 @@ function Terms({ id }: { id: string }) {
   const doc = useDoc(id, `terms${n}`);
   const [last, setLast] = useState(doc);
   useEffect(() => { if (doc) setLast(doc); }, [doc]);
-  const wait = !last || last.terms_status === "waiting" || last.terms_status === "working";
+  const wait = !last || last.terms_status === "working";
   useEffect(() => {
     if (!wait) return;
     const t = window.setTimeout(() => setN((x) => x + 1), 2500);
     return () => window.clearTimeout(t);
   }, [wait, n]);
   if (wait) return <p className="working">Filling in the key terms, about 20 seconds</p>;
-  if (last.terms_status === "failed") return <p className="small">The key terms could not be filled in this time.</p>;
+  if (last.terms_status === "waiting" || last.terms_status === "failed")
+    return s.space.mine ? (
+      <div className="offer"><p className="small">{last.terms_status === "failed" ? "The key terms could not be filled in this time." : "A checklist of 16 usual contract terms, each with its exact quote and how common it is."}</p>
+        <button className="button quiet" onClick={() => api.terms(id).then(() => { setN((x) => x + 1); s.recount(); }).catch((e: Error) => s.say(e.message))}>Fill in the key terms</button></div>
+    ) : <p className="small">The key terms checklist wasn't filled in for this sample.</p>;
   const found = last.terms.filter((t) => t.found);
   return (
     <>

@@ -1,4 +1,5 @@
 import "@fontsource-variable/instrument-sans";
+import "@fontsource-variable/jetbrains-mono";
 import "@fontsource/source-serif-4/400.css";
 import "@fontsource/source-serif-4/600.css";
 import { StrictMode, useEffect, useState } from "react";
@@ -9,6 +10,7 @@ import { SpaceApp } from "./App";
 import "./styles.css";
 import "./app.css";
 import "./pages.css";
+import "./landing.css";
 
 // Hash routes keep the app working under any path prefix.
 function useRoute(): string[] {

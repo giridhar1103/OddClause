@@ -1,13 +1,22 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { BRAND } from "./brand";
 
 export function Logo() {
   return (
-    <a className="logo" href="#/" aria-label="ClauseLight home">
-      Clause<mark>Light</mark>
+    <a className="logo" href="#/" aria-label={`${BRAND.name} home`}>
+      {BRAND.first}<mark>{BRAND.second}</mark>
     </a>
   );
+}
+
+/** Sections live on the front page, so from anywhere else go there first. */
+function go(id: string) {
+  const there = document.getElementById(id);
+  if (there) return there.scrollIntoView({ behavior: "smooth" });
+  window.location.hash = "#/";
+  window.setTimeout(() => document.getElementById(id)?.scrollIntoView(), 700);
 }
 
 export function Header({ children }: { children?: ReactNode }) {
@@ -15,14 +24,12 @@ export function Header({ children }: { children?: ReactNode }) {
   return (
     <header className="top">
       <Logo />
-      {children ?? (
-        <nav>
-          <a href="#/accuracy">Accuracy</a>
-          <button className="link" onClick={() => setConnect(true)}>
-            Connect an assistant
-          </button>
-        </nav>
-      )}
+      <nav>
+        {[["who", "Who it's for"], ["how", "How it works"], ["features", "Features"]].map(([id, name]) => <button key={id} className="link wide-only" onClick={() => go(id)}>{name}</button>)}
+        <a href="#/accuracy">Benchmarks</a>
+        <button className="link wide-only" onClick={() => setConnect(true)}>MCP</button>
+      </nav>
+      {children}
       {connect && <Connect onClose={() => setConnect(false)} />}
     </header>
   );
@@ -50,7 +57,7 @@ function Connect({ onClose }: { onClose: () => void }) {
       </button>
       <h2 id="connect-title">Use your documents from another assistant</h2>
       <p>
-        ClauseLight is also an MCP server. Add this address to Claude, Cursor or any MCP client and
+        {BRAND.name} is also an MCP server. Add this address to Claude, Cursor or any MCP client and
         it can search your documents, read clauses and list every conflict with its sources.
       </p>
       <div className="copy">
@@ -71,7 +78,7 @@ export function Footer() {
   return (
     <footer className="foot">
       <p>
-        ClauseLight explains what documents say. It is not a lawyer and this is not legal advice.
+        {BRAND.name} explains what documents say. It is not a lawyer and this is not legal advice.
       </p>
       <p>
         Real sample contracts and comparison clauses come from{" "}

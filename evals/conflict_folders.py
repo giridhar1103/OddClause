@@ -70,7 +70,7 @@ def lease() -> Folder:
             "Please pay by January 15, 2026."],
     }
     le, am, ru, br, st = files
-    return Folder("Office lease", "", files, conflicts=[
+    return Folder("Office lease", "A fictional lease with its amendment, the building rules and a rent statement.", files, conflicts=[
         ("monthly rent changed", {le: "$8,400", am: "$10,750"}),
         ("notice to extend", {le: "nine (9) months", am: "twelve (12) months"}),
         ("who maintains heating and cooling", {le: "at its own cost", ru: "Tenants pay for maintenance"}),
@@ -144,7 +144,7 @@ def equipment() -> Folder:
             "The electrician will finish within twenty-one (21) days."],
     }
     ag, oc, wa, da, si = files
-    return Folder("Canning line purchase", "", files, conflicts=[
+    return Folder("Canning line purchase", "A fictional machine purchase whose order confirmation and data sheet drifted from the agreement.", files, conflicts=[
         ("payment stages", {ag: "30% on signing", oc: "50% with order"}),
         ("delivery date", {ag: "October 15, 2026", oc: "November 9, 2026"}),
         ("which law applies", {ag: "State of Vermont", oc: "German law"}),
