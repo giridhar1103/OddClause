@@ -296,4 +296,134 @@ def venue() -> Folder:
     ])
 
 
-FOLDERS = [software, venue]
+def renovation() -> Folder:
+    files = {
+        "Building Contract.pdf": [
+            "# Contract for Building Work",
+            "This Contract is made on April 3, 2026 between Ines Castellan (the \"Owner\") and Thornbury Builders Ltd (the \"Builder\") for "
+            "the extension and kitchen at 14 Quarry Lane.",
+            "1. Price and payment",
+            "1.1 The contract price is $186,000. It is fixed unless the Owner signs a change order.",
+            "1.2 The Owner will pay a deposit of 10% and then each stage within seven (7) days of an invoice.",
+            "1.3 The Owner may hold back 5% of the price until six (6) months after completion.",
+            "2. Time",
+            "2.1 Work starts on May 11, 2026 and will be complete by October 30, 2026.",
+            "2.2 For each week of delay the Builder will credit the Owner $900.",
+            "3. Work on site",
+            "3.1 Work may be carried out between 08:00 and 18:00 from Monday to Friday. No work may be done at weekends.",
+            "3.2 The Builder will remove all waste from the site at its own cost.",
+            "3.3 The Builder is responsible for obtaining the building permit.",
+            "4. Quality",
+            "4.1 The Builder will repair any defect reported within twenty-four (24) months of completion.",
+            "4.2 External walls will have insulation at least 140 mm thick.",
+            "Signed by both parties on April 3, 2026."],
+        "Builder Quotation.pdf": [
+            "# Quotation Q-318",
+            "Thornbury Builders Ltd, March 12, 2026. For: Ines Castellan, 14 Quarry Lane.",
+            [["Item", "Amount"], ["Groundworks", "$31,000"], ["Structure and roof", "$88,000"], ["Kitchen", "$42,000"], ["Finishes", "$25,000"],
+             ["Total", "$186,000"]],
+            "Waste removal and skip hire are not included and will be charged to the client.",
+            "A deposit of 25% is needed to reserve the start date.",
+            "Prices are valid for sixty (60) days.",
+            "We guarantee our work for two years."],
+        "Architect Specification.pdf": [
+            "# Specification, 14 Quarry Lane",
+            "Prepared by Odell Architects, February 20, 2026.",
+            "External wall insulation: 100 mm mineral wool.",
+            "Kitchen worktops: oak, 40 mm.",
+            "Ceiling height in the extension: 2.7 m.",
+            "The Owner will obtain the building permit before work starts.",
+            "The roof is zinc on a timber frame."],
+        "Programme of Works.pdf": [
+            "# Programme of Works",
+            "Issued by Thornbury Builders, April 20, 2026.",
+            "Site opens on 11 May 2026.",
+            "Roof closed by August 14, 2026.",
+            "Kitchen fitted by November 20, 2026. Handover follows one week later.",
+            "The site team works Monday to Saturday, 08:00 to 18:00.",
+            "Scaffolding is on site from June 1 to September 4, 2026."],
+    }
+    co, qu, sp, pr = files
+    return Folder("House extension", "", files, conflicts=[
+        ("deposit", {co: "deposit of 10%", qu: "deposit of 25%"}),
+        ("who pays for waste", {co: "at its own cost", qu: "charged to the client"}),
+        ("who gets the permit", {co: "Builder is responsible for obtaining the building permit", sp: "Owner will obtain the building permit"}),
+        ("insulation thickness", {co: "140 mm", sp: "100 mm"}),
+        ("completion date", {co: "October 30, 2026", pr: "November 20, 2026"}),
+        ("weekend work", {co: "No work may be done at weekends", pr: "Monday to Saturday"}),
+    ], traps=[
+        {co: "twenty-four (24) months", qu: "two years"},
+        {co: "May 11, 2026", pr: "11 May 2026"},
+        {co: "$186,000", qu: "$186,000"},
+        {qu: "sixty (60) days", co: "six (6) months after completion"},
+        {sp: "40 mm", co: "140 mm"},
+        {co: "seven (7) days", qu: "sixty (60) days"},
+        {pr: "August 14, 2026", co: "October 30, 2026"},
+    ])
+
+
+def fleet() -> Folder:
+    files = {
+        "Van Rental Agreement.pdf": [
+            "# Van Rental Agreement",
+            "This Agreement is made on July 1, 2026 between Marlow Fleet Services Inc. (the \"Lessor\") and Pinebrook Bakeries LLC (the "
+            "\"Customer\") for eight delivery vans.",
+            "1. The rental is $640 per van per month, payable on the first day of each month.",
+            "2. The rental period is thirty-six (36) months from July 15, 2026.",
+            "3. Each van may be driven up to 2,000 miles a month. Extra miles cost $0.18 each.",
+            "4. The Lessor will service and repair the vans at its own cost, including tires.",
+            "5. The Customer must insure each van for at least $1,000,000 of liability.",
+            "6. Only drivers aged twenty-five (25) or over may drive the vans.",
+            "7. The Customer may return the vans early on ninety (90) days written notice and a fee of three months' rental.",
+            "8. The vans may not be taken outside the State of Ohio.",
+            "9. The Customer must report any accident to the Lessor within twenty-four (24) hours.",
+            "Signed by both parties on July 1, 2026."],
+        "Amendment A.pdf": [
+            "# Amendment A to the Van Rental Agreement",
+            "Made on October 6, 2026 between Marlow Fleet Services Inc. and Pinebrook Bakeries LLC.",
+            "1. The monthly mileage allowance in Section 3 is raised to 2,600 miles for each van.",
+            "2. Two more vans are added from November 1, 2026 at the same rental.",
+            "3. All other terms stay the same."],
+        "Driver Handbook.pdf": [
+            "# Pinebrook Bakeries Driver Handbook",
+            "For all delivery drivers, September 2026.",
+            "Drivers must be at least 21 years old and hold a clean licence.",
+            "Tell your manager about any accident by the end of the next working day. The manager informs the rental company within three days.",
+            "Routes cover Ohio and the Pittsburgh area in Pennsylvania.",
+            "Vans are refuelled at the end of every shift.",
+            "Vans are parked at the depot overnight."],
+        "Insurance Certificate.pdf": [
+            "# Certificate of Motor Insurance",
+            "Insured: Pinebrook Bakeries LLC. Policy year: July 1, 2026 to June 30, 2027.",
+            "Vehicles covered: eight delivery vans.",
+            "Liability limit: $750,000 for each vehicle.",
+            "Drivers covered: employees aged 25 and over.",
+            "Deductible: $1,500 for each claim."],
+        "Workshop Terms.pdf": [
+            "# Marlow Fleet Services, Workshop Terms",
+            "Servicing is carried out every 10,000 miles.",
+            "Replacement tires are charged to the customer.",
+            "A replacement van is supplied if a repair takes more than one day.",
+            "Vans are rented for a period of three years as standard."],
+    }
+    ag, am, ha, ic, wo = files
+    return Folder("Delivery van fleet", "", files, conflicts=[
+        ("mileage allowance changed", {ag: "2,000 miles a month", am: "2,600 miles"}),
+        ("driver age", {ag: "twenty-five (25) or over", ha: "at least 21 years old"}),
+        ("accident report", {ag: "within twenty-four (24) hours", ha: "within three days"}),
+        ("where vans may go", {ag: "outside the State of Ohio", ha: "Pennsylvania"}),
+        ("liability cover", {ag: "$1,000,000", ic: "$750,000"}),
+        ("who pays for tires", {ag: "including tires", wo: "tires are charged to the customer"}),
+        ("vans covered", {am: "Two more vans are added", ic: "eight delivery vans"}),
+    ], traps=[
+        {ag: "thirty-six (36) months", wo: "three years"},
+        {ag: "twenty-five (25) or over", ic: "aged 25 and over"},
+        {ag: "2,000 miles a month", wo: "every 10,000 miles"},
+        {ag: "July 15, 2026", ic: "July 1, 2026 to June 30, 2027"},
+        {ag: "ninety (90) days written notice", wo: "more than one day"},
+        {ag: "$640 per van per month", am: "at the same rental"},
+        {ag: "$1,000,000", ic: "$1,500"},
+    ])
+
+
+FOLDERS = [renovation, fleet]
