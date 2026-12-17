@@ -47,16 +47,29 @@ def picture_of(document_id, page: int, width: int) -> bytes:
     return kept.read_bytes()
 
 
+_stop = threading.Event()
+_threads: list[threading.Thread] = []
+
+
+def _run_thread(work, name: str) -> None:
+    _threads[:] = [t for t in _threads if t.is_alive()]
+    t = threading.Thread(target=work, name=name, daemon=True)
+    _threads.append(t)
+    t.start()
+
+
 def draw_ahead(document_id, pages: int) -> None:
     """Render pages before anyone scrolls to them, one at a time so reading other files comes first."""
     def work() -> None:
         for width in (260, 1100):
             for n in range(1, pages + 1):
+                if _stop.is_set():
+                    return
                 try:
                     picture_of(document_id, n, width)
                 except Exception:  # noqa: BLE001
                     return  # Deleted meanwhile, or unreadable. The page is drawn on request instead.
-    threading.Thread(target=work, daemon=True, name="draw").start()
+    _run_thread(work, "draw")
 
 
 def forget(document_id) -> None:
@@ -274,7 +287,7 @@ def recover() -> None:
 
 def worker(lane: str) -> None:
     last = 0.0
-    while True:
+    while not _stop.is_set():
         try:
             if lane == "read" and time.time() - last > 600:
                 purge()
@@ -284,14 +297,26 @@ def worker(lane: str) -> None:
                 _wake[lane].clear()
         except Exception:
             log.exception("worker error")
-            time.sleep(5)
+            _stop.wait(5)
 
 
 def start() -> None:
+    _stop.clear()
     recover()
     for lane, count in THREADS.items():
         for n in range(count):
-            threading.Thread(target=worker, args=(lane,), name=f"{lane}-{n}", daemon=True).start()
+            _run_thread(lambda lane=lane: worker(lane), f"{lane}-{n}")
+
+
+def stop(wait: float = 8) -> None:
+    """Let the workers finish what they are in the middle of. A thread still inside PDFium or ONNX Runtime when Python
+    exits takes the whole process down. A job that needs longer is picked up again at the next start."""
+    _stop.set()
+    for event in _wake.values():
+        event.set()
+    until = time.monotonic() + wait
+    for t in _threads:
+        t.join(max(0.0, until - time.monotonic()))
 
 
 def drain() -> None:

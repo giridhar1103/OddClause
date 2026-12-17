@@ -37,8 +37,11 @@ async def lifespan(_: FastAPI):
     db.init()
     await asyncio.to_thread(lambda: (models.embedder(), models.reranker()))
     ingest.start()
-    async with mcp_server.server.session_manager.run():
-        yield
+    try:
+        async with mcp_server.server.session_manager.run():
+            yield
+    finally:
+        await asyncio.to_thread(ingest.stop)
 
 
 app = FastAPI(title="OddClause", lifespan=lifespan, docs_url=None, redoc_url=None,
