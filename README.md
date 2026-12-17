@@ -4,13 +4,26 @@ Find where a set of documents disagrees. Upload an agreement with its amendments
 and see every conflict side by side on the original pages, with the exact words highlighted. Ask
 questions and get answers with the sentence behind them, and a warning when that sentence is in dispute.
 
-Live: https://giriworks.com/oddclause/
+**[Try it live](https://giriworks.com/oddclause/)**, no account needed.
+
+![A finding with both original documents open side by side](docs/images/finding.webp)
+
+| | |
+|---|---|
+| Conflicts found on folders it had never seen | 13 of 13, no false alarms |
+| Right clause in the top 8 passages | 88.8%, against 69.4% for plain vector search |
+| LLM tokens for an 18 page document | about 24,000, down from about 180,000 |
+
+**Built with** Python, FastAPI, PostgreSQL and pgvector, LangGraph, MCP, ONNX Runtime, PyTorch, OpenTelemetry, React and
+TypeScript.
 
 It runs on a four core server with no GPU. Parsing, layout, embedding, contradiction screening, search,
 reranking, arithmetic, dates and units are all local. A language model is called only to line statements
 up, judge the doubtful ones and write answers, and which model is a line of configuration.
 
 ## How a conflict is found
+
+![The seven stages with their models, counts and timings](docs/images/pipeline.webp)
 
 ```
 PDF -> words with positions -> layout blocks -> clauses -> statements (by rules, no LLM)
