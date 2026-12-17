@@ -421,7 +421,7 @@ const PageView = memo(function PageView({ docId, count, page, zoom, marks, activ
     <figure ref={ref} data-page={n} className="page" data-area={area} data-dragging={Boolean(drag)} style={{ width: `${zoom * 100}%`, aspectRatio: `${page.width} / ${page.height}` }}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { setDrag(null); start.current = null; }}
       onPointerLeave={() => { if (over.length) setOver([]); setHover(null); }} onContextMenu={menu}>
-      {near && !page.error && !drawn && <img className="rough" src={api.image(docId, n, 260)} alt="" draggable={false} />}
+      {near && !page.error && !drawn && <img className="rough" src={api.image(docId, n, 1100)} alt="" draggable={false} />}
       {near && !page.error && width > 0 && <img src={api.image(docId, n, width)} alt={`Page ${n} of ${count}`} draggable={false} decoding="async" onLoad={() => setDrawn(true)} />}
       {page.error && <p className="page-error">{page.error}</p>}
       {near && marks.uses.flatMap((u, i) => u.quote.boxes.filter((b) => b.page === n).flatMap((b) => b.rects.map((r, j) => (

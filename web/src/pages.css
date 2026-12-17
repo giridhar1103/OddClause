@@ -55,7 +55,7 @@ blockquote { margin: 10px 0 14px; padding: 10px 14px; background: var(--blue-bg)
 .finder { position: absolute; z-index: 12; right: 12px; top: 80px; display: flex; align-items: center; gap: 4px; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; box-shadow: 0 10px 26px -12px rgb(0 0 0 / 0.4); } .finder input { border: 0; background: none; outline: 0; width: 180px; font-size: 0.875rem; padding: 4px 6px; } .finder small { min-width: 5em; text-align: right; }
 .pane-body { display: flex; flex: 1; min-height: 0; } .scroller { flex: 1; overflow: auto; padding: 12px; position: relative; overscroll-behavior: contain; outline-offset: -2px; }
 .page { position: relative; margin: 0 auto 12px; max-width: none; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.22); cursor: text; user-select: none; color: #15171c; } .viewers[data-count="1"] .page { max-width: 900px; } [data-draw="true"] .page { cursor: crosshair; touch-action: none; }
-.page .rough { position: absolute; inset: 0; filter: blur(3px); }
+.page .rough { position: absolute; inset: 0; }
 .page img { width: 100%; height: 100%; display: block; pointer-events: none; } :root[data-theme="dark"] .page img { filter: brightness(0.9); }
 .page figcaption { position: absolute; right: 8px; bottom: 6px; font-size: 0.75rem; color: #5a606c; background: rgb(255 255 255 / 0.85); padding: 1px 6px; border-radius: 4px; } .page-error { padding: 20% 12%; text-align: center; color: #5a606c; }
 .lit, .used, .picked, .drawn, .cell-box, .cell-label { position: absolute; pointer-events: none; border-radius: 2px; }
