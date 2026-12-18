@@ -10,7 +10,7 @@ Environment=MALLOC_ARENA_MAX=2
 ExecStart=/srv/oddclause/venv/bin/uvicorn oddclause.api:app --host 127.0.0.1 --port 8060 --no-access-log
 Restart=always
 RestartSec=3
-MemoryMax=1400M
+MemoryMax=2000M
 
 [Install]
 WantedBy=multi-user.target
