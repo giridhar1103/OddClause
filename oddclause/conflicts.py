@@ -10,6 +10,7 @@ the original text around every source and tries to prove the conflict wrong.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import time
 from collections import defaultdict
@@ -19,14 +20,22 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from psycopg.types.json import Jsonb
 
-from . import db, llm, models, runs, structure, values, verify
+from . import db, llm, models, pairscore, runs, structure, values, verify
 from .claims import as_date, resolve_entities
 from .retrieval import tokens
 from .search import load
 
 log = logging.getLogger(__name__)
 
-CHECK_BATCH = 5
+# Groups judged in one call. Fewer is steadier (a verdict can shift with the other items in the prompt), more is cheaper.
+CHECK_BATCH = int(os.environ.get("ODDCLAUSE_CHECK_BATCH", "5"))
+# Characters of original text shown on each side of a statement when it is judged.
+CONTEXT = int(os.environ.get("ODDCLAUSE_CONTEXT", "280"))
+# Screening passes over the whole set. A second pass reads the statements grouped by subject instead of in page order.
+PASSES = int(os.environ.get("ODDCLAUSE_PASSES", "1"))
+# Whether the screening step writes out matters it finds no clash in. Lining them up helps it compare; writing them
+# out costs output tokens.
+ALL_MATTERS = os.environ.get("ODDCLAUSE_ALL_MATTERS", "1") == "1"
 
 CATEGORIES = ["direct contradiction", "potential contradiction", "outdated information",
               "different scope", "valid exception", "numerical discrepancy", "missing information",
@@ -61,7 +70,7 @@ same deadline, the same permission, the same physical thing, the same event (doo
 every document. about: at most 5 words. ids: 2 to 6 statement numbers. Leave out matters only one statement speaks to.
 clash: "yes" if they can't all hold or all be followed, if they give different figures, dates, periods or limits for one thing, or \
 if one changes another. Meeting the stricter one doesn't make different figures agree. "maybe" if it depends on something. "no" if \
-they say the same in other words or units, or are about different things. Work out dates given as "days before" something."""
+they say the same in other words or units, or are about different things. Work out dates given as "days before" something.{only}"""
 SCREEN_SCHEMA = _obj({
     "docs": _list(_obj({"doc": {"type": "integer"}, "title": _STR, "kind": _STR, "dated": _STR, "effective": _STR, "changes": _STR,
                         "prevails": {"type": "integer"}, "parties": _list(_STR)})),
@@ -74,7 +83,12 @@ def quantities(claim: dict) -> list[values.Quantity]:
     return [values.Quantity(**q) for q in claim["quantities"]]
 
 
-NEIGHBOURS, NLI_PAIRS, HINTS, CERTAIN = 4, 180, 16, 10
+NEIGHBOURS, NLI_PAIRS, HINTS, CERTAIN = 6, 260, 16, 10
+
+
+LEARNED = os.environ.get("ODDCLAUSE_LEARNED", "1") == "1"
+HINT_FLOOR = float(os.environ.get("ODDCLAUSE_HINT_FLOOR", "0.2"))
+SURE = float(os.environ.get("ODDCLAUSE_SURE", "0.9"))
 
 
 def suspects(workspace_id, claims: list[dict], fresh: set) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
@@ -96,7 +110,24 @@ def suspects(workspace_id, claims: list[dict], fresh: set) -> tuple[list[tuple[i
                 continue
             taken += 1
             pairs[min(i, int(j)), max(i, int(j))] = like
+    # Near copies are candidates too. A sentence placed under another heading can look unrelated to the embedding,
+    # yet differ from its twin by one word, which is exactly how a document comes to contradict itself.
+    bags = [set(re.findall(r"[a-z0-9]+", c["statement"].lower())) for c in claims]
+    for i in range(len(claims)):
+        for j in range(i + 1, len(claims)):
+            if (i, j) not in pairs and len(bags[i]) > 5 and len(bags[i] & bags[j]) >= 0.6 * len(bags[i] | bags[j]) \
+                    and {claims[i]["document_id"], claims[j]["document_id"]} & fresh:
+                pairs[i, j] = max(float(sims[i, j]), 0.9)
     best = sorted(pairs, key=lambda p: -pairs[p])[:NLI_PAIRS]
+    learned = pairscore.score([(claims[i]["statement"][:400], claims[j]["statement"][:400]) for i, j in best]) if LEARNED else None
+    if learned is not None:
+        # The trained scorer ranks the pairs. The hand-made rules below are kept for when it isn't there.
+        order = sorted(zip(learned, best), reverse=True)
+        hints = [(i, j) for p, (i, j) in order if p >= HINT_FLOOR][:HINTS]
+        sure = [(i, j) for p, (i, j) in order if p >= SURE][:CERTAIN]
+        runs.record(workspace_id, "nli", t0, n=len(best), kept=len(hints), possible=len(claims) * (len(claims) - 1) // 2)
+        suspects.last = {(min(i, j), max(i, j)): float(p) for p, (i, j) in order}
+        return hints, sure
     clash = models.contradiction().scores([(claims[i]["statement"][:400], claims[j]["statement"][:400]) for i, j in best])
     ranked, certain = [], []
     for (i, j), c in zip(best, clash):
@@ -147,9 +178,14 @@ def screen(workspace_id, claims: list[dict], docs: dict, fresh: set) -> list[lis
     near, certain = suspects(workspace_id, claims, fresh)
     hints = [(claims[i]["id"], claims[j]["id"]) for i, j in near]
 
-    def read(sheet: list[dict]) -> None:
+    def read(job: tuple[int, list[dict]]) -> None:
         t0 = time.perf_counter()
-        sheet = sorted(sheet, key=lambda c: (order[c["document_id"]], c["start_char"]))
+        attempt, sheet = job
+        if attempt == 0:
+            sheet = sorted(sheet, key=lambda c: (order[c["document_id"]], c["start_char"]))
+        else:
+            # The second look puts statements on one subject next to each other, whatever document they are in.
+            sheet = by_subject(sheet)
         lines, last = [], None
         for n, c in enumerate(sheet, 1):
             if c["document_id"] != last:
@@ -165,7 +201,9 @@ def screen(workspace_id, claims: list[dict], docs: dict, fresh: set) -> list[lis
         if flagged:
             lines.append("\nA rough automatic check flagged these pairs as possible clashes. Include each one unless it is plainly about "
                          "different matters: " + "; ".join(flagged))
-        r = llm.ask("screen", SCREEN, "\n".join(lines), SCREEN_SCHEMA)
+        only = "" if ALL_MATTERS else ("\nLine the statements up by matter in your head, but write out only matters whose clash is yes or "
+                                       "maybe, and leave about empty.")
+        r = llm.ask("screen", SCREEN.format(only=only), "\n".join(lines), SCREEN_SCHEMA)
         got = []
         for g in r.data["matters"]:
             if g["clash"] == "no":
@@ -174,15 +212,28 @@ def screen(workspace_id, claims: list[dict], docs: dict, fresh: set) -> list[lis
             if len(members) > 1 and any(c["document_id"] in fresh for c in members):
                 got.append(members)
         groups.extend(got)
-        for d in r.data["docs"]:
+        for d in r.data["docs"] if attempt == 0 else []:
             describe(next((docs[i] for i, n in order.items() if n == d["doc"]), None), d, sheet)
         runs.record(workspace_id, "screen", t0, n=len(sheet), kept=len(got), tokens_in=r.tokens_in, tokens_out=r.tokens_out, model=r.model)
 
-    for _ in side_by_side(read, sheets(claims, fresh)):
+    for _ in side_by_side(read, [(k, sheet) for k in range(PASSES) for sheet in sheets(claims, fresh)]):
         pass
     grouped = [{c["id"] for c in g} for g in groups]
     extra = [(claims[i], claims[j]) for i, j in certain if not any({claims[i]["id"], claims[j]["id"]} <= g for g in grouped)]
     return join(groups + [list(p) for p in extra[:5]])
+
+
+def by_subject(sheet: list[dict]) -> list[dict]:
+    """Each statement followed by its closest relatives, chained, so a matter is read in one place."""
+    vecs = np.stack([c["embedding"].to_numpy() for c in sheet])
+    sims, left, out = vecs @ vecs.T, set(range(len(sheet))), []
+    at = 0
+    while left:
+        left.discard(at)
+        out.append(sheet[at])
+        if left:
+            at = max(left, key=lambda j: sims[at, j])
+    return out
 
 
 def describe(doc: dict | None, d: dict, sheet: list[dict]) -> None:
@@ -264,7 +315,7 @@ class Reader:
         self.docs = docs
         self.passages = {i: load(i) for i in docs}
 
-    def around(self, c: dict, room: int = 280) -> str:
+    def around(self, c: dict, room: int = CONTEXT) -> str:
         text = self.docs[c["document_id"]]["text"]
         here = next((p for p in self.passages[c["document_id"]] if p.ord == c["ord"]), None)
         lo = max(0, c["start_char"] - room, 0)
@@ -499,25 +550,34 @@ def attach(workspace_id, groups: list[list[dict]], claims: dict[int, dict]):
 NEIGHBOUR = 160      # characters; about one sentence
 
 
-def repeats(workspace_id, sources: list[dict], title: str) -> bool:
-    """True when an existing finding already sets two of these passages against each other.
+def _names(title: str) -> set[str]:
+    """Names and values in a title, which tell "notice to Cano" from "notice to Boyd"."""
+    return {w.lower() for w in re.findall(r"(?<!^)\b[A-Z][a-z]+\b|\b[\w$£€.,%]*\d[\w$£€.,%]*", title)} - {"or", "and", "versus", "vs"}
 
-    When the findings also read alike, the sentence next door counts as the same passage: "belongs to the Client"
-    and "assigns all rights to the Client" are one rule. Being neighbours is not enough. A storage rule and a
-    breach notice often stand side by side in both documents, and are two conflicts.
+
+def repeats(workspace_id, sources: list[dict], title: str) -> bool:
+    """True when an existing finding already quotes two of these passages.
+
+    Passages count as the same when their words overlap. Only when the two findings say nearly the same thing does
+    the sentence next door count too: "belongs to the Client" and "assigns all rights to the Client" are one rule.
+    Sharing a word or two is not enough, and neither is being close: in a one page order form every sentence is
+    close to every other, and notice to one party is not notice to the other.
     """
     known: dict = defaultdict(list)
     for r in db.rows("select finding_id, document_id, start_char, end_char, title from finding_sources join findings on findings.id = "
                      "finding_id where workspace_id = %s and (verification in ('verified', 'uncertain') or verification = 'computed' "
                      "and category = 'numerical discrepancy')", workspace_id):
         known[r["finding_id"]].append(r)
-    places = [(s["claim"]["document_id"], s["start"], s["end"]) for s in sources]
-    several = len({p[0] for p in places}) > 1
+    mine, names = set(tokens(title)), _names(title)
     for have in known.values():
-        slack = NEIGHBOUR if len(set(tokens(title)) & set(tokens(have[0]["title"]))) >= 2 else 0
-        met = {d if several else (d, a) for d, a, b in places
-               if any(d == r["document_id"] and a < r["end_char"] + slack and b > r["start_char"] - slack for r in have)}
-        if len(met) >= 2:
+        theirs, others = set(tokens(have[0]["title"])), _names(have[0]["title"])
+        alike = len(mine & theirs) >= 0.6 * max(1, min(len(mine), len(theirs))) and (names <= others or others <= names)
+        slack = NEIGHBOUR if alike else 0
+        met = {i for s in sources for i, r in enumerate(have)
+               if s["claim"]["document_id"] == r["document_id"] and s["start"] < r["end_char"] + slack and s["end"] > r["start_char"] - slack}
+        hits = [s for s in sources if any(s["claim"]["document_id"] == r["document_id"] and s["start"] < r["end_char"] + slack
+                                          and s["end"] > r["start_char"] - slack for r in have)]
+        if len(met) >= 2 and len(hits) >= 2:
             return True
     return False
 

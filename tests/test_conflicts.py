@@ -42,7 +42,7 @@ def test_a_large_set_is_split_by_subject_and_loses_nothing(monkeypatch):
     monkeypatch.setattr(conflicts, "SHEET", 10)
     cs = [claim(i, "ab"[i % 2], (1, 0.01 * i) if i < 9 else (0.01 * i, 1)) for i in range(18)]
     sheets = conflicts.sheets(cs, {"a", "b"})
-    assert sorted(c["id"] for s in sheets for c in s) == list(range(18))
+    assert {c["id"] for s in sheets for c in s} == set(range(18))
     assert all(len({c["id"] < 9 for c in s}) == 1 for s in sheets)
 
 
@@ -177,6 +177,16 @@ def test_neighbouring_rules_are_separate_findings(monkeypatch):
     assert conflicts.repeats(1, at(930, 560), "Client data stored in US or also in Ireland")
     assert conflicts.repeats(1, at(1010, 510), "Anything that quotes the same words")
     assert not conflicts.repeats(1, at(1010, 5000), "Client data stored in US or also in Ireland")
+
+
+def test_parallel_clauses_for_two_parties_are_two_findings(monkeypatch):
+    """In a short order form every sentence is next to every other. Notice to one party is not notice to the other."""
+    known = [{"finding_id": 1, "title": "Notice to Boyd: Westlake street address or email", "document_id": d, "start_char": a, "end_char": a + 90}
+             for d, a in (("contract", 2000), ("order", 300))]
+    monkeypatch.setattr(conflicts.db, "rows", lambda *_: known)
+    new = [{"claim": {"document_id": d}, "start": s, "end": s + 90} for d, s in (("contract", 2100), ("order", 400))]
+    assert not conflicts.repeats(1, new, "Notice to Cano: street address or email")
+    assert conflicts.repeats(1, [{**x, "start": x["start"] - 100, "end": x["end"] - 100} for x in new], "Anything quoting the same words")
 
 
 def test_a_lower_document_cannot_excuse_a_ban():

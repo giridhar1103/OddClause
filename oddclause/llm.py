@@ -129,8 +129,9 @@ def _command(p: dict, system: str, prompt: str, schema: dict) -> tuple[str, int,
     if d.get("is_error"):
         raise LLMError(f"runtime error: {d.get('subtype')}")
     u = d.get("usage") or {}
-    # Cached input is re-read at a small fraction of the price and is left out of the count.
-    tin = sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens"))
+    # Cached input is counted too. It is cheaper, but a retry reads its whole prompt from the cache, and leaving that
+    # out made some runs look far cheaper than they were.
+    tin = sum(u.get(k) or 0 for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
     structured = d.get("structured_output")
     return (json.dumps(structured) if structured else d.get("result", ""), tin,
             u.get("output_tokens", 0))

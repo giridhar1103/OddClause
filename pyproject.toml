@@ -18,7 +18,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 [tool.setuptools]
 packages = ["oddclause"]
-package-data = { oddclause = ["adapter.npy"] }
+package-data = { oddclause = ["adapter.npy", "pairscore.json"] }
 [tool.ruff]
 line-length = 120
 [tool.ruff.lint]
