@@ -204,3 +204,18 @@ def test_a_lower_document_cannot_excuse_a_ban():
     assert bare["verdict"] == "uncertain" and {s["side"] for s in bare["sources"]} == {"Allowed", "Not allowed"}
     docs["b"]["profile"]["changes"] = "Agreement"
     assert judged()["verdict"] == "rejected"
+
+
+def test_twin_clauses_that_differ_in_a_number_are_found_by_code():
+    def c(i, text, doc="a"):
+        return claim(i, doc, (1, 0), text, start=i * 100)
+    cs = [c(1, "Either Party may terminate this Agreement by giving written notice at least six (6) months prior to the end of the term."),
+          c(2, "Either Party may terminate this Agreement by giving written notice at least three (3) months prior to the end of the term."),
+          c(3, "Notice to Cano shall be sufficient if made or addressed to 801 Cherry Street, Fort Worth."),
+          c(4, "Notice to Boyd shall be sufficient if made or addressed to 2003 Navasota Cove, Westlake."),
+          c(6, "ISA hereby represents and warrants to Rubicon that it has full power to sign this Agreement."),
+          c(7, "Rubicon hereby represents and warrants to ISA that it has full power to sign this Agreement."),
+          c(8, "9.1.2 It has the right to perform its obligations under this Agreement in full."),
+          c(9, "9.2.2 It has the right to perform its obligations under this Agreement in full."),
+          c(5, "Either Party may terminate this Agreement by giving written notice at least six (6) months prior to the end of the term.", "b")]
+    assert conflicts.twins(cs, {"a", "b"}) == [(0, 1)]

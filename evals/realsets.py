@@ -193,8 +193,17 @@ def files(s: dict) -> dict[str, bytes]:
             f"{s['kind']}.pdf": folders.pdf([f"# {esc(s['title'])}", *map(esc, s["second"])], s["kind"])}
 
 
+def recall_of(gold: str, got: str) -> float:
+    """Share of the planted sentence's words that a quote contains."""
+    x = words(gold)
+    return len(x & words(got)) / max(1, len(x))
+
+
 def side_hit(side: tuple[str, str], src: dict, names: dict[str, str]) -> bool:
     file, text = side
+    if src.get("statement"):
+        # A statement matches when it carries most of the planted sentence and little else.
+        return src["file"] == names[file] and recall_of(text, src["text"]) >= 0.7 and recall_of(src["text"], text) >= 0.5
     return src["file"] == names[file] and (overlap(text, src["text"]) >= 0.5 or (overlap(text, src["around"]) >= 0.8 and overlap(text, src["text"]) >= 0.25))
 
 
@@ -243,8 +252,9 @@ def run_set(s: dict) -> dict:
            "cost": {k: [v["tokens_in"], v["tokens_out"], v["n"], v["kept"]] for k, v in cost.items() if v["tokens_in"] or k == "nli"}}
     for item in [c for c in s["conflicts"] if c.get("valid", True)]:
         # Where a planted conflict was lost: never read as a statement, never put in a group, or turned down.
-        sides = [[x for x in statements if side_hit(sd, {**x, "around": x["text"]}, names)] for sd in item["sides"]]
-        grouped = [j for j in judged if all(any(side_hit(sd, {**x, "around": x["text"]}, names) for x in j["statements"]) for sd in item["sides"])]
+        sides = [[x for x in statements if side_hit(sd, {**x, "around": x["text"], "statement": True}, names)] for sd in item["sides"]]
+        grouped = [j for j in judged if all(any(side_hit(sd, {**x, "around": x["text"], "statement": True}, names) for x in j["statements"])
+                                            for sd in item["sides"])]
         hit = any(covers(f, item, names) for f in found)
         out["stages"].append({"how": item["how"], "read": all(sides), "grouped": bool(grouped), "found": hit,
                               "verdicts": [(g["verdict"], g["category"], g["why"][:120]) for g in grouped]})
@@ -307,11 +317,14 @@ def local(which: str = "dev") -> None:
         docs = {d["id"]: d for d in conflicts.documents(ws)}
         claims = db.rows("select * from claims where workspace_id = %s order by id", ws)
         near, certain = conflicts.suspects(ws, claims, set(docs))
+        found_twins = conflicts.twins(claims, set(docs))
+        twin_pairs = {(min(i, j), max(i, j)) for i, j in found_twins}
         sheets = conflicts.sheets(claims, set(docs))
         fname = {c["id"]: docs[c["document_id"]]["filename"] for c in claims}
 
         def find(side, claims=claims, fname=fname, names=names):
-            return [i for i, c in enumerate(claims) if side_hit(side, {"file": fname[c["id"]], "text": c["quote"], "around": c["quote"]}, names)]
+            return [i for i, c in enumerate(claims)
+                    if side_hit(side, {"file": fname[c["id"]], "text": c["quote"], "around": c["quote"], "statement": True}, names)]
         for kind, items in (("conflict", s["conflicts"]), ("trap", s["traps"])):
             for item in items:
                 a, b = (find(sd) for sd in item["sides"])
@@ -320,15 +333,16 @@ def local(which: str = "dev") -> None:
                 rows.append({"set": s["name"], "kind": kind, "how": item.get("how", "trap"), "read": bool(a and b),
                              "hint": bool(pair & {(min(i, j), max(i, j)) for i, j in near}),
                              "certain": bool(pair & {(min(i, j), max(i, j)) for i, j in certain}),
-                             "prob": round(prob, 3), "same_sheet": any({claims[i]["id"], claims[j]["id"]} <= {c["id"] for c in sh} for i, j in pair for sh in sheets)})
+                             "prob": round(prob, 3), "twin": bool(pair & twin_pairs), "same_sheet": any({claims[i]["id"], claims[j]["id"]} <= {c["id"] for c in sh} for i, j in pair for sh in sheets)})
         ids = db.rows("select id from documents where workspace_id = %s", ws)
         db.run("delete from workspaces where id = %s", ws)
         for d in ids:
             ingest.forget(d["id"])
-        print(s["name"][:40], len(claims), "statements", flush=True)
+        print(s["name"][:40], len(claims), "statements", len(found_twins), "twin pairs:",
+              [(claims[i]["quote"][:60], claims[j]["quote"][:60]) for i, j in found_twins][:6], flush=True)
     for kind in ("conflict", "trap"):
         mine = [r for r in rows if r["kind"] == kind]
-        print(kind, len(mine), {k: sum(r[k] for r in mine) for k in ("read", "hint", "certain", "same_sheet")},
+        print(kind, len(mine), {k: sum(r.get(k, 0) for r in mine) for k in ("read", "hint", "certain", "twin", "same_sheet")},
               "probability at or above", {t: sum(r.get("prob", 0) >= t for r in mine) for t in (0.2, 0.5, 0.8, 0.9, 0.95)})
     (BENCH / f"local-{which}.json").write_text(json.dumps(rows, indent=1))
 

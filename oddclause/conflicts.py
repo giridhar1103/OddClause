@@ -9,6 +9,7 @@ the original text around every source and tries to prove the conflict wrong.
 
 from __future__ import annotations
 
+import difflib
 import logging
 import os
 import re
@@ -83,12 +84,49 @@ def quantities(claim: dict) -> list[values.Quantity]:
     return [values.Quantity(**q) for q in claim["quantities"]]
 
 
-NEIGHBOURS, NLI_PAIRS, HINTS, CERTAIN = 6, 260, 16, 10
+NEIGHBOURS, NLI_PAIRS, CERTAIN = 6, 260, 10
+HINTS = int(os.environ.get("ODDCLAUSE_HINTS", "16"))
 
 
 LEARNED = os.environ.get("ODDCLAUSE_LEARNED", "1") == "1"
 HINT_FLOOR = float(os.environ.get("ODDCLAUSE_HINT_FLOOR", "0.2"))
 SURE = float(os.environ.get("ODDCLAUSE_SURE", "0.9"))
+
+
+_DETAIL = re.compile(r"^(?:\d[\d,.]*|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|forty-five|"
+                     r"sixty|ninety|hundred|days?|months?|years?|weeks?|hours?|business|calendar|not|no|never|shall|must|may|will|"
+                     r"can|cannot|only|including|excluding|except|but|prior|after|before|within|least|most|more|less|than|purposes?|of|"
+                     r"for|and|or|the|a|an|to|in|on|at|by|with|without|any|all|each|first|last|sole|joint|written|oral)$")
+
+
+def twins(claims: list[dict], fresh: set) -> list[tuple[int, int]]:
+    """Clauses in one document that are copies of each other except for a number, a negation or a qualifier.
+
+    "Terminate at least six (6) months prior" and, pages later, "three (3) months prior" is how a document comes to
+    contradict itself, and a model reading two hundred statements skims past the second as a repeat. Code finds them
+    exactly. A difference in names is left alone: notice to one party is not notice to the other.
+    """
+    words = [re.findall(r"[A-Za-z]+(?:-[a-z]+)?|\d[\d,.]*", re.sub(r"^\s*\(?[\dA-Za-z]{1,3}(?:\.\d+)*[.)]?\s+", "", c["statement"]))
+             for c in claims]
+    out = []
+    for i in range(len(claims)):
+        for j in range(i + 1, len(claims)):
+            a, b = claims[i], claims[j]
+            if a["document_id"] != b["document_id"] or a["document_id"] not in fresh or len(words[i]) < 6:
+                continue
+            x, y = [w.lower() for w in words[i]], [w.lower() for w in words[j]]
+            if abs(len(x) - len(y)) > 6 or len(set(x) & set(y)) < 0.8 * max(len(set(x)), len(set(y))):
+                continue
+            # Word by word, so "A warrants to B" and "B warrants to A" are not twins.
+            changed = [w for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, x, y, autojunk=False).get_opcodes() if op != "equal"
+                       for w in x[i1:i2] + y[j1:j2]]
+            if not changed or len(changed) > 8 or not all(_DETAIL.match(w) for w in changed):
+                continue
+            if {"not", "no", "never", "cannot"} & set(changed) or a["modality"] != b["modality"] \
+                    or {"only", "excluding", "except", "including", "but", "sole", "joint"} & set(changed) \
+                    or values.relation(*([q for q in values.read(c["statement"]) if q.kind != "number"] for c in (a, b))) == "differ":
+                out.append((i, j))
+    return out
 
 
 def suspects(workspace_id, claims: list[dict], fresh: set) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
@@ -127,7 +165,7 @@ def suspects(workspace_id, claims: list[dict], fresh: set) -> tuple[list[tuple[i
         sure = [(i, j) for p, (i, j) in order if p >= SURE][:CERTAIN]
         runs.record(workspace_id, "nli", t0, n=len(best), kept=len(hints), possible=len(claims) * (len(claims) - 1) // 2)
         suspects.last = {(min(i, j), max(i, j)): float(p) for p, (i, j) in order}
-        return hints, sure
+        return hints, (twins(claims, fresh) + [p for p in sure if p not in twins(claims, fresh)])[:CERTAIN]
     clash = models.contradiction().scores([(claims[i]["statement"][:400], claims[j]["statement"][:400]) for i, j in best])
     ranked, certain = [], []
     for (i, j), c in zip(best, clash):
@@ -145,7 +183,8 @@ def suspects(workspace_id, claims: list[dict], fresh: set) -> tuple[list[tuple[i
     ranked.sort(reverse=True)
     certain.sort(reverse=True)
     runs.record(workspace_id, "nli", t0, n=len(best), kept=min(HINTS, len(ranked)), possible=len(claims) * (len(claims) - 1) // 2)
-    return [(i, j) for _, i, j in ranked[:HINTS]], [(i, j) for _, i, j in certain[:CERTAIN]]
+    found = twins(claims, fresh)
+    return [(i, j) for _, i, j in ranked[:HINTS]], (found + [(i, j) for _, i, j in certain if (i, j) not in found])[:CERTAIN]
 
 
 def sheets(claims: list[dict], fresh: set) -> list[list[dict]]:
@@ -220,7 +259,7 @@ def screen(workspace_id, claims: list[dict], docs: dict, fresh: set) -> list[lis
         pass
     grouped = [{c["id"] for c in g} for g in groups]
     extra = [(claims[i], claims[j]) for i, j in certain if not any({claims[i]["id"], claims[j]["id"]} <= g for g in grouped)]
-    return join(groups + [list(p) for p in extra[:5]])
+    return join(groups + [list(p) for p in extra[:CERTAIN]])
 
 
 def by_subject(sheet: list[dict]) -> list[dict]:

@@ -52,7 +52,27 @@ def sentences(text: str, start: int, end: int) -> list[tuple[int, int]]:
         cuts.append((at, m.start()))
         at = m.end()
     cuts.append((at, end))
-    return [(a, b) for a, b in (_trim(text, *c) for c in cuts) if b > a]
+    return [piece for a, b in (_trim(text, *c) for c in cuts) if b > a for piece in _unrun(text, a, b)]
+
+
+_LINE_START = re.compile(r"\n(?=[A-Z(\"“])")
+_OPEN_END = re.compile(r"(?:[,;:(\-–]|\b(?:and|or|of|the|a|an|to|in|on|by|for|with|that|which|its|their|any|all|each|per|under|than|as))\s*$", re.I)
+
+
+def _unrun(text: str, a: int, b: int, longest: int = 450) -> list[tuple[int, int]]:
+    """Break a run of unpunctuated lines (table notes, headings) at line starts, so the sentence after it stands alone.
+
+    A line that ends mid-phrase ("... the Initial", "... and") continues on the next line and is not broken.
+    """
+    if b - a <= longest:
+        return [(a, b)]
+    out, at = [], a
+    for m in _LINE_START.finditer(text, a, b):
+        if m.start() - at > 40 and not _OPEN_END.search(text[max(at, m.start() - 30):m.start()]):
+            out.append((at, m.start()))
+            at = m.start() + 1
+    out.append((at, b))
+    return [(x, y) for x, y in (_trim(text, *c) for c in out) if y > x]
 
 
 def statements(text: str, passages: list, cells: list[dict]) -> list[dict]:
