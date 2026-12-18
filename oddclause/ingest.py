@@ -6,6 +6,7 @@ work. The others mostly wait on the model, so several documents and several visi
 
 from __future__ import annotations
 
+import ctypes
 import hashlib
 import logging
 import shutil
@@ -223,6 +224,14 @@ def _analyse(job: dict) -> None:
 _RUN = {"ingest": _ingest, "terms": _terms, "analyse": _analyse}
 
 
+def _give_back() -> None:
+    """Hand freed memory back to the system. Many threads each keep their own heap, and a long job leaves them large."""
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except OSError:
+        pass
+
+
 def run_next(lane: str) -> bool:
     """Take one job. A model or database outage is worth another try later. A bug is not: it would fail the
     same way and spend model calls doing it."""
@@ -246,6 +255,8 @@ def run_next(lane: str) -> bool:
             return True
         db.run("update jobs set status = 'failed', error = %s where id = %s", why, job["id"])
         _give_up(job)
+    finally:
+        _give_back()
     return True
 
 

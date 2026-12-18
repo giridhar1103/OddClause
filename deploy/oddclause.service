@@ -6,6 +6,7 @@ After=network.target postgresql.service
 Environment=ODDCLAUSE_ENV_FILE=/etc/oddclause.env
 Environment=HF_HUB_OFFLINE=1
 WorkingDirectory=/srv/oddclause
+Environment=MALLOC_ARENA_MAX=2
 ExecStart=/srv/oddclause/venv/bin/uvicorn oddclause.api:app --host 127.0.0.1 --port 8060 --no-access-log
 Restart=always
 RestartSec=3
