@@ -49,10 +49,10 @@ export function Accuracy() {
     <>
       <Header />
       <main className="accuracy">
-        <h1>How accurate is it?</h1>
+        <h1>Evaluation</h1>
         <p className="lead">
-          Three things can go wrong: a conflict is missed or imagined, the right clause isn't found, or an answer
-          says something the clause doesn't. Each is tested separately.
+          Evaluation of conflict detection, retrieval and question answering. Benchmarks, protocols, intervals and known
+          limitations; code in the <a href="https://github.com/giridhar1103/OddClause/tree/main/evals">evals</a> folder.
         </p>
         {error && <p className="error">{error}</p>}
 
@@ -60,11 +60,10 @@ export function Accuracy() {
 
         {data?.conflicts && (
           <section>
-            <h2>Hand-written folders</h2>
+            <h3>Earlier benchmark: hand-written folders</h3>
             <p>
-              {data.conflicts.folders} folders with {data.conflicts.documents} documents were written with conflicts and traps
-              planted in them. A trap looks like a conflict and isn't one: 60 months and five years, or 5.2 metres and 17 feet.
-              Nothing in the app was tuned on these folders.
+              {data.conflicts.folders} folders, {data.conflicts.documents} documents, written with planted conflicts and traps
+              (equal values in other units, stated exceptions). Superseded by the real-contract benchmark above.
             </p>
             <dl className="figures">
               {data.conflicts.summary.map((s) => (
@@ -72,10 +71,10 @@ export function Accuracy() {
               ))}
             </dl>
             {data.conflicts.review && data.conflicts.review.length > 0 && (
-              <><h3>What this showed</h3><ul className="notes">{data.conflicts.review.map((x) => <li key={x}>{x}</li>)}</ul></>
+              <><ul className="notes">{data.conflicts.review.map((x) => <li key={x}>{x}</li>)}</ul></>
             )}
             <details>
-              <summary>Every conflict and trap</summary>
+              <summary>All items</summary>
               <div className="wide"><table>
                 <thead><tr><th>Folder</th><th>Kind</th><th>What was planted</th><th>App</th></tr></thead>
                 <tbody>{data.conflicts.rows.map((x, i) => (
@@ -88,11 +87,11 @@ export function Accuracy() {
 
         {data?.answers && (
           <section>
-            <h2>Are the answers right?</h2>
+            <h2>Question answering</h2>
             <p>
-              {data.answers.questions} questions on contracts the app had not been tuned on, half
-              of them on things the contract doesn't contain. An answer counts as right only if
-              it quotes the clause the lawyers marked, or correctly says there isn't one.
+              {data.answers.questions} questions on six held-out CUAD contracts; half concern clauses the contract does not
+              contain. Correct means the answer cites the annotated clause, or reports that none exists. Scored against the
+              CUAD annotations, without a model judge.
             </p>
             <dl className="figures">
               {data.answers.summary.map((s) => (
@@ -105,7 +104,7 @@ export function Accuracy() {
             </dl>
             {data.answers.review && (
               <>
-                <h3>What went wrong</h3>
+                <h3>Error analysis</h3>
                 <ul className="notes">
                   {data.answers.review.map((x) => (
                     <li key={x}>{x}</li>
@@ -114,14 +113,14 @@ export function Accuracy() {
               </>
             )}
             <details>
-              <summary>Every question and result</summary>
+              <summary>All questions</summary>
               <div className="wide">
                 <table>
                   <thead>
                     <tr>
                       <th>Contract</th>
                       <th>Question</th>
-                      <th>Lawyers' label</th>
+                      <th>Annotation</th>
                       <th>App</th>
                     </tr>
                   </thead>
@@ -143,11 +142,10 @@ export function Accuracy() {
 
         {r && (
           <section>
-            <h2>Is the right clause found?</h2>
+            <h2>Retrieval</h2>
             <p>
-              {r.questions} questions over {r.contracts} contracts from LegalBench-RAG. The score is
-              the share of the marked text that appears in the top 8 passages. This runs on the
-              server's own CPU and uses no language model.
+              {r.questions} queries over {r.contracts} contracts from LegalBench-RAG (CUAD and ContractNLI). Recall@8: share
+              of the gold span text contained in the top 8 passages. No LLM is involved.
             </p>
             <div className="switch" role="group" aria-label="Search scope">
               <button aria-pressed={scope === "contract"} onClick={() => setScope("contract")}>
@@ -194,52 +192,42 @@ export function Accuracy() {
                 </tbody>
               </table>
             </div>
-            <p className="small">The outlined cell is what the app uses.</p>
-            <h3>What this showed</h3>
+            <p className="small">Outlined: production configuration.</p>
+            <h3>Observations</h3>
             <ul className="notes">
               {scope === "contract" ? (
                 <>
                   <li>
-                    Splitting by clause helps far more than any search trick:{" "}
-                    {pick("clause", true, "hybrid")?.toFixed(0)}% against{" "}
-                    {pick("fixed", false, "hybrid")?.toFixed(0)}% with the same search. Part of that
-                    gain is size, since clauses are longer than 500 characters and 8 of them cover
-                    more text.
+                    Chunking dominates: clause chunks {pick("clause", true, "hybrid")?.toFixed(1)}% against fixed 500-character
+                    chunks {pick("fixed", false, "hybrid")?.toFixed(1)}%, same search. Partly a length effect: clauses are longer,
+                    so 8 of them cover more text.
                   </li>
                   <li>
-                    Fine-tuning adds about {gain} more points. Some of that comes from training on
-                    the same kinds of question, which the next section separates out.
+                    Query adapter: +{gain} points. Part of this reflects in-distribution question types; see Query adapter.
                   </li>
                   <li>
-                    After fine-tuning, embeddings alone score highest here. The app still blends all
-                    three, because on 40 other contracts kept for choosing settings the blend was
-                    slightly ahead at 10 passages (94.5% against 93.6%), which is how many the app
-                    reads.
+                    With the adapter, dense retrieval alone scores highest here. Production uses the blend, selected on a
+                    40-contract validation split at k = 10 (94.5% against 93.6%), the depth the app reads.
                   </li>
                   <li>
-                    Without fine-tuning, grouped paragraphs score slightly higher, but by reading more text for each question:{" "}
-                    {size("paragraph")} characters a passage against {size("clause")}.
+                    Without the adapter, paragraph chunks score slightly higher at a larger mean length ({size("paragraph")} against{" "}
+                    {size("clause")} characters).
                   </li>
                   <li>
-                    Letting the reranker decide alone makes results worse. Blended with the first
-                    ranking it is level at 8 passages and about one point better at 4.
+                    Reranker alone lowers recall; blended with the first-stage rank it is level at k = 8 and about 1 point
+                    higher at k = 4.
                   </li>
                 </>
               ) : (
                 <>
                   <li>
-                    Adding the contract name and section title to each passage lifts search across
-                    contracts from {pick("clause", false, "hybrid")?.toFixed(0)}% to{" "}
-                    {pick("clause", true, "hybrid")?.toFixed(0)}%. The name comes from the file name
-                    in this benchmark.
+                    Contract name and section title prepended to each passage: {pick("clause", false, "hybrid")?.toFixed(1)}% to{" "}
+                    {pick("clause", true, "hybrid")?.toFixed(1)}% across contracts. Names come from file names in this benchmark.
                   </li>
                   <li>
-                    For context, on the same two datasets the original LegalBench-RAG paper reports
-                    43% for its best setup at 8 passages, and StrucChunk (2026) reports 52%. Those
-                    runs searched a larger pool that also held merger agreements and privacy
-                    policies, and split the text differently, so treat this as a rough guide. Compare
-                    them with the rows without fine-tuning, because the adapter learned from the
-                    same kind of questions.
+                    Reference points: LegalBench-RAG reports 43% at k = 8 and StrucChunk (2026) 52% on these two datasets,
+                    with a larger corpus and different chunking; not directly comparable. Compare against rows without the
+                    adapter.
                   </li>
                 </>
               )}
@@ -249,12 +237,10 @@ export function Accuracy() {
 
         {data?.adapter && (
           <section>
-            <h2>Does fine-tuning help?</h2>
+            <h2>Query adapter</h2>
             <p>
-              A small adapter on top of the embedding model was trained with PyTorch on{" "}
-              {data.adapter.train_questions.toLocaleString()} labelled questions from{" "}
-              {data.adapter.train_contracts} other contracts. Scores are for embedding search alone,
-              top 8 passages.
+              Linear adapter on query embeddings, trained in PyTorch on {data.adapter.train_questions.toLocaleString()}{" "}
+              questions from {data.adapter.train_contracts} disjoint contracts. Dense retrieval, recall@8.
             </p>
             {data.adapter.rows.map((x) => (
               <div className="pair" key={x.test}>
@@ -269,21 +255,18 @@ export function Accuracy() {
         )}
 
         <section>
-          <h2>Known limits</h2>
+          <h2>Limitations</h2>
           <ul className="notes">
-            <li>English contracts only. Scanned pages work, but poor scans lose words.</li>
-            <li>
-              Tables with ruled lines are read cell by cell. Tables without lines are read as text, so their columns can be
-              mixed up.
-            </li>
-            <li>
-              Comparison clauses come from US public company filings. They show what is common there,
-              not what is fair.
-            </li>
-            <li>
-              A quote check proves the words are on the page. It can't prove the plain-language
-              summary of them is right, which is why every answer links to the source.
-            </li>
+            <li>Planted conflicts are single-sentence edits, and companion documents are model-generated. Conflicts between
+              independently drafted documents may be harder.</li>
+            <li>Benchmark labels were validated by two LLMs, not by lawyers.</li>
+            <li>The learned pair scorer is trained on CLAUSE-derived pairs, the same edit process as the planted conflicts,
+              which may favour it on this benchmark.</li>
+            <li>One run per configuration; LLM outputs vary between runs. Differences are reported only from same-day paired runs.</li>
+            <li>Implied arithmetic (dates derived from periods, percentages of other amounts) is not computed in code.</li>
+            <li>English only. OCR quality limits scanned pages. Tables without ruled lines are detected from column
+              alignment and can merge columns in irregular layouts.</li>
+            <li>Quote verification establishes that cited words exist on the page, not that the summary of them is correct.</li>
           </ul>
         </section>
       </main>
@@ -292,47 +275,62 @@ export function Accuracy() {
   );
 }
 
-const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-/** Conflicts planted in real contracts, before and after the latest changes, scored item by item. */
+const one = (x: number) => (x * 100).toFixed(1);
+const ci = (x?: number[]) => (x ? `${one(x[0])} to ${one(x[1])}` : "");
+
+/** Conflict detection on held-out real contracts, in the layout of an evaluation report. */
 function RealContracts({ r }: { r: NonNullable<Evals["realsets"]> }) {
   const [all, setAll] = useState(false);
   const shown = all ? r.rows : r.rows.filter((x) => x.before !== x.after || !x.after);
+  const rows: [string, string, string, number, number[] | undefined][] = [
+    ["Recall", "Real contracts", `${r.planted} conflicts`, r.found.after / r.planted, r.ci.after],
+    ["False-positive rate", "Real contracts", `${r.trap_n} traps`, r.traps_hit.after / r.trap_n, r.ci.traps_after],
+    ...(r.redteam ? [
+      ["Recall", "Adversarial sets", `${r.redteam.planted} conflicts`, r.redteam.found / r.redteam.planted, r.ci.redteam] as [string, string, string, number, number[] | undefined],
+      ["False-positive rate", "Adversarial sets", `${r.redteam.traps} traps`, r.redteam.traps_hit / r.redteam.traps, r.ci.redteam_traps] as [string, string, string, number, number[] | undefined],
+    ] : []),
+  ];
   return (
     <section>
-      <h2>Does it find conflicts in real contracts?</h2>
-      <p>
-        {r.sets} real contracts from CUAD, each paired with an order form, side letter or statement of work. Conflicts
-        come from CLAUSE (EACL 2026), where people checked each edit. One is put back inside the contract, so it disagrees
-        with itself, and the rest go into the second document, reworded so the two sides share few words. Three correct
-        restatements per set are traps. A second model checked that every planted edit is a real contradiction and that
-        every rewording kept its point; edits that failed are left out. None of these contracts was used to build or tune
-        the app.
-      </p>
-      <dl className="figures">
-        <div><dt>planted conflicts found</dt><dd>{pct(r.after.recall)}</dd><small>{Math.round(r.after.recall * r.planted)} of {r.planted}, 95% interval {pct(r.after.recall_95[0])} to {pct(r.after.recall_95[1])}</small></div>
-        <div><dt>traps flagged</dt><dd>{r.after.traps_flagged}</dd><small>correct restatements reported as conflicts</small></div>
-        {r.redteam && <div><dt>adversarial sets written by GPT</dt><dd>{r.redteam.found} of {r.redteam.planted}</dd><small>conflicts found in {r.redteam.sets} sets built to break it, {r.redteam.traps_hit} of {r.redteam.traps} traps flagged</small></div>}
-        <div><dt>LLM tokens per set</dt><dd>{r.after.tokens_per_set.toLocaleString("en-US")}</dd><small>a contract of 6 to 26 thousand characters and a second document</small></div>
+      <h2>Conflict detection</h2>
+      <p>Held-out evaluation, run {r.run_at}. Exact Clopper-Pearson 95% intervals.</p>
+      <div className="wide"><table className="report">
+        <thead><tr><th>Metric</th><th>Benchmark</th><th>n</th><th>Score</th><th>95% CI</th></tr></thead>
+        <tbody>{rows.map(([m, b, n, v, c]) => <tr key={m + b}><td>{m}</td><td>{b}</td><td>{n}</td><td className="num">{one(v)}%</td><td className="num">{ci(c)}</td></tr>)}
+          <tr><td>LLM tokens per set</td><td>Real contracts</td><td>{r.sets} sets</td><td className="num">{r.after.tokens_per_set.toLocaleString("en-US")}</td><td /></tr>
+        </tbody></table></div>
+
+      <h3>Protocol</h3>
+      <dl className="protocol">
+        <div><dt>Documents</dt><dd>{r.sets} contracts from CUAD, 6k to 26k characters, test split by file-name hash. Development used separate practice splits.</dd></div>
+        <div><dt>Conflicts</dt><dd>Human-validated in-text edits from CLAUSE (EACL 2026). Per set, one reinserted into the contract and two or three restated in a generated companion document (order form, side letter, statement of work, purchase order or term summary), reworded to minimise overlap.</dd></div>
+        <div><dt>Traps</dt><dd>Three faithful restatements of other clauses per set, in the companion document.</dd></div>
+        <div><dt>Labels</dt><dd>Edits and restatements judged independently by Claude Sonnet 5.5 and GPT-5.6; only agreed items are scored.</dd></div>
+        <div><dt>Matching</dt><dd>Found when one finding cites both gold spans (word overlap at least 0.5).</dd></div>
+        <div><dt>Adversarial sets</dt><dd>Written by GPT-5.6 to defeat the detector, without access to its code or prompts; generated after the configuration was frozen.</dd></div>
       </dl>
-      <div className="pair">
-        <Bar label="Before" value={r.before.recall * 100} />
-        <Bar label="After" value={r.after.recall * 100} strong />
-        <small>
-          Same {r.planted} conflicts, scored one by one: {r.only_after} found only after the changes, {r.only_before} only
-          before. Exact McNemar test p = {r.p < 0.001 ? "below 0.001" : r.p.toFixed(3)}.
-        </small>
-      </div>
-      {r.review.length > 0 && <><h3>What this showed</h3><ul className="notes">{r.review.map((x) => <li key={x}>{x}</li>)}</ul></>}
-      <h3>{all ? "Every planted conflict" : "Conflicts that changed or were missed"}</h3>
+
+      <h3>Results by configuration</h3>
+      <div className="wide"><table className="report">
+        <thead><tr><th>Configuration</th><th>Recall</th><th>95% CI</th><th>Traps flagged</th><th>Tokens per set</th></tr></thead>
+        <tbody>
+          <tr><td>Baseline</td><td className="num">{r.found.before}/{r.planted}</td><td className="num">{ci(r.ci.before)}</td><td className="num">{r.traps_hit.before}/{r.trap_n}</td><td className="num">{r.before.tokens_per_set.toLocaleString("en-US")} *</td></tr>
+          <tr><td>Current</td><td className="num">{r.found.after}/{r.planted}</td><td className="num">{ci(r.ci.after)}</td><td className="num">{r.traps_hit.after}/{r.trap_n}</td><td className="num">{r.after.tokens_per_set.toLocaleString("en-US")}</td></tr>
+        </tbody></table></div>
+      <p className="small">Paired by conflict: {r.only_after} found only by the current configuration, {r.only_before} only by the baseline (exact McNemar p = {r.p.toFixed(3)}). * Excludes cached input tokens.</p>
+
+      {r.review.length > 0 && <><h3>Notes</h3><ul className="notes">{r.review.map((x) => <li key={x}>{x}</li>)}</ul></>}
+
+      <h3>{all ? "All planted conflicts" : "Discordant and missed conflicts"}</h3>
       <div className="wide">
-        <table className="matrix"><thead><tr><th>Contract</th><th>Where</th><th>One side</th><th>Other side</th><th>Before</th><th>After</th></tr></thead>
+        <table className="matrix"><thead><tr><th>Contract</th><th>Type</th><th>Span A</th><th>Span B</th><th>Baseline</th><th>Current</th></tr></thead>
           <tbody>{shown.map((x, i) => (
-            <tr key={i}><th>{x.contract}</th><td>{x.how === "inside" ? "inside the contract" : "across documents"}</td><td>{x.a}</td><td>{x.b}</td>
+            <tr key={i}><th>{x.contract}</th><td>{x.how === "inside" ? "intra-document" : "cross-document"}</td><td>{x.a}</td><td>{x.b}</td>
               <td className={x.before ? "" : "miss"}>{x.before ? "found" : "missed"}</td><td className={x.after ? "" : "miss"}>{x.after ? "found" : "missed"}</td></tr>
           ))}</tbody></table>
       </div>
-      <button className="link" onClick={() => setAll(!all)}>{all ? "Show only changes and misses" : `Show all ${r.rows.length}`}</button>
+      <button className="link" onClick={() => setAll(!all)}>{all ? "Show discordant and missed only" : `Show all ${r.rows.length}`}</button>
     </section>
   );
 }

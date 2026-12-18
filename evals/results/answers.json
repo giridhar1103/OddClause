@@ -529,9 +529,9 @@
   }
  ],
  "review": [
-  "This test was run on single contracts, before document sets were added. The reading, search and checking steps are the same, but the instructions to the model have since grown.",
-  "One miss was a real mistake. A notice that only stops the yearly renewal was described as a right to leave at any time. The app now separates the two, and gets that question right. The score above is from before the fix.",
-  "The other four were on clauses the lawyers marked as absent. The app explained what the contract says instead, such as a limited right to assign after a merger. Read in full, those answers were fair, but they are still counted as misses.",
-  "This test ran before answers were cut down to fewer passages to save tokens, and has not been repeated since."
+  "Run on single contracts before multi-document support; retrieval and verification unchanged, prompts since extended.",
+  "1 error: a notice preventing automatic renewal was described as a termination right. Fixed afterwards; not re-scored.",
+  "4 errors on clauses annotated as absent: the answer described a related clause instead (for example, a limited assignment right after a merger).",
+  "Measured before answer context was reduced to fewer passages; not re-run since."
  ]
 }

@@ -401,6 +401,24 @@ def review(label: str, role: str = "review") -> None:
         print("  ", "real " if f.get("genuine") else "FALSE", f["title"][:70], "|", f.get("why", "")[:90])
 
 
+def clopper_pearson(k: int, n: int, a: float = 0.05) -> list[float]:
+    """Exact binomial interval, by bisection on the binomial tail."""
+    from math import comb
+
+    def cdf(x: int, p: float) -> float:
+        return sum(comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(x + 1))
+
+    def solve(keep_low) -> float:
+        lo, hi = 0.0, 1.0
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if keep_low(mid) else (lo, mid)
+        return (lo + hi) / 2
+    low = 0.0 if k == 0 else solve(lambda p: 1 - cdf(k - 1, p) < a / 2)
+    high = 1.0 if k == n else solve(lambda p: cdf(k, p) > a / 2)
+    return [round(low, 4), round(high, 4)]
+
+
 def mcnemar(a: list[bool], b: list[bool]) -> tuple[int, int, float]:
     from math import comb
     only_a, only_b = sum(x and not y for x, y in zip(a, b)), sum(y and not x for x, y in zip(a, b))
@@ -432,7 +450,16 @@ def publish(before: str, after: str, review: list[str]) -> None:
         rr = json.loads(red.read_text())
         redteam = {"sets": len(rr), "found": sum(bool(x["found"]) for r in rr for x in r["rows"]), "planted": sum(len(r["rows"]) for r in rr),
                    "traps_hit": sum(bool(t) for r in rr for t in r["traps"]), "traps": sum(len(r["traps"]) for r in rr)}
-    out = {"run_at": time.strftime("%Y-%m-%d"), "sets": len(B), "extra": extra, "redteam": redteam, "planted": len(fb), "traps": sb["traps_flagged"],
+    found = {k: sum(x["found"] for r in run for x in r["stages"]) for k, run in (("before", A), ("after", B))}
+    traps = {k: sum(len(r["traps_hit"]) for r in run) for k, run in (("before", A), ("after", B))}
+    trap_n = sum(r.get("traps", 3) for r in B)
+    ci = {"before": clopper_pearson(found["before"], len(fa)), "after": clopper_pearson(found["after"], len(fb)),
+          "traps_before": clopper_pearson(traps["before"], trap_n), "traps_after": clopper_pearson(traps["after"], trap_n)}
+    if redteam:
+        ci["redteam"] = clopper_pearson(redteam["found"], redteam["planted"])
+        ci["redteam_traps"] = clopper_pearson(redteam["traps_hit"], redteam["traps"])
+    out = {"run_at": time.strftime("%Y-%m-%d"), "sets": len(B), "extra": extra, "redteam": redteam, "found": found,
+           "traps_hit": traps, "trap_n": trap_n, "ci": ci, "planted": len(fb), "traps": sb["traps_flagged"],
            "before": sa, "after": sb, "only_before": only_a, "only_after": only_b, "p": round(p, 4), "review": review, "rows": rows}
     Path("evals/results/realsets.json").write_text(json.dumps(out, indent=1))
     print(json.dumps({k: v for k, v in out.items() if k != "rows"}, indent=1))

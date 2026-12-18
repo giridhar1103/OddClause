@@ -55,42 +55,51 @@ at once could hang the server. Rendered pages are kept on disk, so the lock is r
 **Retries are for outages.** A failed model call is tried again later. A bug is not, because it would fail
 the same way and pay for the model each time.
 
-## Why the LLM no longer reads every statement
+## Statement extraction without an LLM
 
-The first version asked the model to extract claims and then judged up to 240 pairs. On an 18 page file that was about
-180,000 tokens, more than twenty times the text itself. Rules now take statements out, a small local NLI model flags
-likely clashes, and the LLM sees one compact sheet and a handful of groups. Asking it to line statements up by matter
-first, instead of asking for conflicts directly, raised the practice score from 31 to 36 of 39 and shortened its replies.
+- **Context.** The first version used the LLM to extract claims and to judge up to 240 pairs per set: about 180,000
+  tokens for an 18-page document.
+- **Decision.** Rule-based statement extraction; a local NLI cross-encoder flags likely clashes; the LLM screens one
+  numbered sheet per set and judges the resulting groups against the source text.
+- **Evidence.** 23,600 tokens on the same document, cached input included. Asking the screening step to group statements
+  by subject before marking clashes raised development recall from 31/39 to 36/39.
 
-## Measuring on real contracts, and what that changed
+## Duplicate filter
 
-The hand-written folders were too tidy to show the faults that matter. `evals/realsets.py` plants conflicts into real
-CUAD contracts the way CLASH (2026) builds its test sets, using edits from CLAUSE (EACL 2026) that people had checked: one
-inside the contract, the rest in a second document reworded by a model, plus three correct restatements as traps. Two
-models from different vendors checked every planted edit and every rewording, and only items both kept are scored
-(agreement 93%, Cohen's kappa 0.55 on the edits). Unplanned findings are judged by the other vendor's model, so the app is
-never graded by the model that runs it.
+- **Context.** On the real-contract benchmark, conflicts confirmed by the judge were missing from the output.
+- **Cause.** Findings were treated as repeats when their titles shared two words and their passages were within 160
+  characters. In a one-page companion document all sentences are that close.
+- **Decision.** A repeat must cite the same passages; neighbouring passages count only when the titles also share every
+  name and value.
 
-**A duplicate filter was throwing away confirmed conflicts.** Findings counted as repeats when their titles shared two
-words and their passages were within 160 characters. In a one page order form every sentence is that close to every
-other, and "notice to Cano" read like "notice to Boyd". A finding is now a repeat only when it quotes the same passages,
-or neighbouring ones when the titles also agree on every name and value.
+## Learned pair scorer for screening hints
 
-**A better local model at the start helps, and single runs mislead.** A logistic regression over embeddings, the
-inference model's scores and value comparisons separates real clashes from similar clauses far better than the inference
-model alone (AUROC 0.92 against 0.70 on contracts it never saw). Its hints, with near copies as candidates and twin
-clauses judged by code, raised the planted score on the test contracts from 85% to 96%. That run found only 1 real
-problem beyond the planted ones, against 12 in the baseline run, which looked like the hints crowding out the screening
-step. Running the old hints again on the same day found 3, and 6 fewer planted conflicts (McNemar p = 0.03). Most of the
-gap was the day, not the change: the same pipeline finds a different set of unplanted problems from run to run. So
-comparisons are now made on the same day, item by item, and real findings are judged by another vendor's model.
+- **Decision.** Logistic regression over sentence embeddings, NLI scores in both directions, value comparison and
+  negation or modality flips, trained on CLAUSE and ContractNLI pairs from contracts disjoint from the test split.
+- **Evidence.** Held-out pairs: AUROC 0.89 against 0.72 for the NLI model alone. Test split, same day, paired: 45/47
+  against 39/47 (McNemar p = 0.031).
+- **Caveat.** Its training pairs come from the same edit process as the planted conflicts.
 
-**Also tried and left off, each for a measured reason:** a shorter screening reply (18% fewer tokens, 4 of 18 conflicts
-lost), a second screening pass in another order (two to four times the tokens, no gain), overlapping sheets (every planted
-pair was already on one sheet), judging one group per call (twice the tokens, no gain), fine-tuning the inference model
-(too slow on a shared four-core CPU), and telling the model to work out dates from periods (no gain on the red-team sets).
+## Evaluation practice
 
-**Red team.** GPT wrote document sets designed to break the detector, without seeing its code or prompts: conflicts
-behind units, dates, definitions, tables and aliases, traps that only look like conflicts, and a sentence telling an AI
-reader to ignore conflicts (it had no effect). The clearest remaining weakness is date arithmetic: "75 days after 31
-December" is 16 March, and the model does not reliably work that out. That belongs in code, like amounts already are.
+- Benchmarks use held-out contracts; all development uses separate practice splits.
+- Answer keys are checked by two LLMs from different vendors; only agreed items are scored.
+- Configurations are compared on the same day, paired by item, with an exact McNemar test. Findings beyond the planted
+  conflicts vary between runs of one configuration (12 and 3 genuine extras in two runs of near-identical code), so they
+  are judged by the second vendor's model and reported, not used for comparison.
+
+## Rejected after measurement
+
+| Variant | Result | Reason |
+|---|---|---|
+| Screening returns only clashing groups | 14/17 vs 17/17, -18% tokens | Recall loss |
+| Second screening pass, reordered | 19/22 vs 18/22, +158% tokens | Cost |
+| One group per judge call | no change on 3 sets, +128% tokens | Cost |
+| Overlapping sheets | 15/22 vs 18/22 | No gain; all planted pairs were already on one sheet |
+| Prompted date arithmetic | no gain on adversarial practice sets | No gain |
+| Fine-tuned DeBERTa-v3 cross-encoder | not finished | About 12 s per step on the shared CPU |
+
+## Known gap
+
+Implied arithmetic ("75 days after 31 December", a percentage of an amended fee) is left to the LLM and is missed in
+the adversarial sets. It should be computed in code, as explicit amounts and periods already are.

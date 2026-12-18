@@ -88,3 +88,10 @@ blockquote { margin: 10px 0 14px; padding: 10px 14px; background: var(--blue-bg)
 .lit-label[data-room="false"] { transform: translateY(3px); } .lit-label[data-room="true"] { transform: translate(calc(-100% - 8px), -2px); }
 .figures small { display: block; margin-top: 4px; font-size: 0.8125rem; }
 .matrix td.miss { color: var(--bad); font-weight: 600; }
+.report { font-size: 0.875rem; background: var(--paper); margin: 12px 0; min-width: 560px; }
+.report th { font-weight: 600; color: var(--ink); background: var(--desk); }
+.report td, .report th { padding: 8px 12px; } .report .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.protocol { display: grid; gap: 10px; max-width: 46em; } .protocol div { display: grid; grid-template-columns: 9em 1fr; gap: 12px; }
+.protocol dt { font-weight: 600; font-size: 0.875rem; } .protocol dd { margin: 0; color: var(--body); font-size: 0.9375rem; }
+@media (max-width: 640px) { .protocol div { grid-template-columns: 1fr; gap: 2px; } }
+.matrix td:nth-child(3), .matrix td:nth-child(4) { font-size: 0.8125rem; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; border-bottom: 0; }

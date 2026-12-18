@@ -3,9 +3,9 @@
  "documents": 9,
  "run_at": "2026-12-17",
  "review": [
-  "One run, on two folders written and committed before the detector saw them. Nothing was changed afterwards.",
-  "An earlier version scored 10 of 14 on two other folders. Its misses led to a redesign, so those folders now count as practice and are no longer reported here. On all five practice folders the new version finds 36 of 39 and falls for 1 of 36 traps.",
-  "These folders are short and tidy, and one person wrote both the documents and the answer key. Expect a lower score on long or scanned papers."
+  "Single run on two folders committed before the detector was run on them.",
+  "An earlier version scored 10/14 on two other folders, which were then used for development. Development folders: 36/39 conflicts, 1/36 traps flagged.",
+  "Folders are short, and the documents and answer key share one author."
  ],
  "rows": [
   {

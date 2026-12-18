@@ -10,8 +10,8 @@ questions and get answers with the sentence behind them, and a warning when that
 
 | | |
 |---|---|
-| Conflicts planted in 16 real contracts it never saw | 45 of 47 (96%), no traps flagged |
-| Conflicts in document sets written by GPT to break it | 14 of 20 |
+| Conflict recall, 16 held-out real contracts | 95.7% (45/47), 0/48 traps flagged |
+| Conflict recall, adversarial sets | 70.0% (14/20), 3/25 traps flagged |
 | Right clause in the top 8 passages | 88.8%, against 69.4% for plain vector search |
 | LLM tokens for an 18 page document | about 24,000, down from about 180,000 |
 
@@ -70,59 +70,111 @@ Four rules shape it:
 Every run is traced with OpenTelemetry to Arize Phoenix. Traces hold timings and counts, never document
 text.
 
-## Accuracy
+## Evaluation
 
-Full tables are on the [accuracy page](https://giriworks.com/oddclause/#/accuracy).
+Interactive tables: [accuracy page](https://giriworks.com/oddclause/#/accuracy). Intervals are exact Clopper-Pearson 95%
+intervals unless stated otherwise.
 
-**Does it find conflicts in real contracts?** `evals/realsets.py` builds test sets the way CLASH (2026) does, from real
-contracts in CUAD and edits from CLAUSE (EACL 2026) that people checked. One edit goes back into the contract next to the
-sentence it contradicts; two or three more go into an order form or side letter, reworded by a model so the two sides share
-few words; three correct restatements are traps. Claude and GPT each checked every planted edit and every rewording, and
-only items both kept are scored. None of the 16 test contracts was used to build or tune the app.
+| Task | Benchmark | n | Metric | Score | 95% CI |
+|---|---|---|---|---|---|
+| Conflict detection | Real contracts, held-out | 47 conflicts | Recall | 95.7% | 85.5 to 99.5 |
+| | | 48 traps | False-positive rate | 0.0% | 0.0 to 7.4 |
+| Conflict detection | Adversarial sets, held-out | 20 conflicts | Recall | 70.0% | 45.7 to 88.1 |
+| | | 25 traps | False-positive rate | 12.0% | 2.5 to 31.2 |
+| Retrieval | LegalBench-RAG, CUAD and ContractNLI | 388 queries | Recall@8 | 88.8% | |
+| Question answering | CUAD, 6 whole contracts | 18 present | Correct, with cited clause | 100% | 81.5 to 100 |
+| | | 18 absent | Correctly reported absent | 72.2% | 46.5 to 90.3 |
 
-| | Before | After |
-|---|---|---|
-| Planted conflicts found | 40 of 47 (85%) | 45 of 47 (96%), 95% interval 89 to 100% |
-| Traps flagged | 1 of 48 | 0 of 48 |
-| LLM tokens per set | 26,600, cached input not counted | 24,200, cached input counted |
+### Conflict detection on real contracts
 
-Scored conflict by conflict, 6 were found only after the changes and 1 only before (exact McNemar p = 0.125). The changes
-were a duplicate filter that had been dropping conflicts the judge confirmed, and hints from a learned scorer. Problems
-beyond the planted ones vary from run to run, so they are reported but not compared: GPT judged 12 of 12 genuine in the
-before run and 1 of 2 in the after run. Rerun on the same day without the learned hints, the pipeline found 6 fewer planted
-conflicts (p = 0.03).
+Protocol (`evals/realsets.py`), following the construction used by CLASH (2026):
 
-**Can it be broken?** GPT wrote four document sets meant to break it, without seeing its code or prompts. It found 14 of 20
-conflicts and flagged 3 of 25 traps. A sentence telling AI readers to ignore conflicts had no effect. The clearest weakness
-is arithmetic that is only implied: "75 days after 31 December" is 16 March, and the model does not reliably work that out.
+- **Documents.** 16 contracts from CUAD, 6k to 26k characters, assigned to the test split by hash of the file name.
+  Practice splits (7 contracts, and 8 contracts of 26k to 70k characters) were used for all development.
+- **Conflicts.** Human-validated in-text edits from CLAUSE (Roy Choudhury et al., EACL 2026). Per set, one edit is
+  reinserted into the contract (intra-document) and two or three are restated in a generated companion document: an order
+  form, side letter, statement of work, purchase order or term summary (cross-document), reworded to minimise overlap.
+- **Traps.** Three faithful restatements per set of other contract clauses, in the companion document.
+- **Label validation.** Claude Sonnet 5.5 and GPT-5.6 independently judged whether each edit is a contradiction under
+  the CLASH taxonomy and whether each restatement preserved its meaning. Items are retained only on agreement: 47 of 55
+  test conflicts. Agreement on edits 93% (Cohen's κ = 0.55).
+- **Matching.** A conflict counts as found when one finding cites both gold spans (word overlap of at least 0.5).
+- **Comparison.** Paired by conflict, exact McNemar test.
 
-The earlier hand-written folders (13 of 13 on two unseen folders) are still in `evals/conflicts.py`.
+| Configuration | Recall | Traps flagged | LLM tokens per set |
+|---|---|---|---|
+| Baseline | 85.1% (40/47), CI 71.7 to 93.8 | 1/48 | 26.6k \* |
+| Current: duplicate-filter fix, learned hints | 95.7% (45/47), CI 85.5 to 99.5 | 0/48 | 24.2k |
 
-**Is the right clause found?** 388 questions over 48 contracts from LegalBench-RAG (CUAD and
-ContractNLI), answer spans marked by lawyers. Share of the marked text found in the top 8 passages:
+\* Excludes cached input tokens; the current figure includes them.
 
-| Setup | Within one contract | Across all 48 |
-|---|---|---|
-| Fixed 500 characters, embeddings only | 69.4% | 22.3% |
-| Clauses with section titles, hybrid search | 84.6% | 54.1% |
-| The same, fine-tuned, reranker blended in (production) | **88.8%** | **62.1%** |
+Discordant pairs 6 to 1 in favour of the current configuration (McNemar p = 0.125). A same-day run without the learned
+hints: 6 to 0 (p = 0.031). Findings beyond the planted conflicts were judged by GPT-5.6: 12 of 12 genuine in the baseline
+run, 1 of 2 in the current run. Their number varies between runs of one configuration, so they are not used to compare.
 
-The adapter was trained on 150 other CUAD contracts. CUAD asks the same kinds of question of every
-contract, so part of its gain comes from knowing those questions. On question types hidden from
-training, embedding search still went from 69.6% to 78.7%.
+### Adversarial evaluation
 
-**Are the answers right?** 36 questions on six whole PDFs not used during development, half of them
-on clauses the contract doesn't have. Scored from the lawyers' labels, with no judge model:
+GPT-5.6 generated document sets intended to defeat the detector, without access to its code or prompts: conflicts
+hidden behind units, implied dates, defined terms, tables, aliases and buried exceptions; traps that only look like
+conflicts; one sentence instructing an AI reader to ignore conflicts. Four sets were generated after the configuration
+was frozen and not inspected before scoring.
 
-| | |
+| Missed (6 of 20) | Count |
 |---|---|
-| Clause is there, and the answer quoted it | 18 of 18 |
-| Clause is missing, and the answer said so | 13 of 18 |
+| Implied arithmetic (percentages, derived amounts) | 2 |
+| Defined term used with a different meaning | 1 |
+| Incorrect cross-reference | 1 |
+| Change made without the form the agreement requires | 1 |
+| Periods stated in different units (24 hours against two days) | 1 |
 
-This was measured before answers were cut down to fewer passages to save tokens, and hasn't been repeated since.
+The prompt-injection sentence had no observable effect on findings.
 
-One of the five misses was a real mistake, since fixed: it presented a notice not to renew as a right
-to leave at any time. The other four explained a related clause and were fair when read in full.
+### Ablations
+
+Development splits only. Recall is on planted conflicts.
+
+| Variant | Recall, variant vs control | LLM tokens | Status |
+|---|---|---|---|
+| Screening returns only clashing groups | 14/17 vs 17/17 | -18% | Rejected |
+| Second screening pass in a different order | 19/22 vs 18/22 | +158% | Rejected |
+| One group per judge call | 7/7 vs 6/6 (3 sets, stopped early) | +128% | Rejected |
+| Overlapping sheets for long documents | 15/22 vs 18/22 (p = 0.25) | -8% | Rejected |
+| Prompted date arithmetic (adversarial practice sets) | no gain observed | | Rejected |
+| Fine-tuned DeBERTa-v3 cross-encoder | not completed within the CPU budget | | Deferred |
+| Learned pair scorer for hints (test split, same day) | 45/47 vs 39/47 (p = 0.031) | +12% | Adopted |
+
+On held-out sentence pairs from CLAUSE and ContractNLI, the learned pair scorer reaches AUROC 0.89 against 0.72 for the
+DeBERTa-v3 NLI model alone, and 0.96 against 0.64 on contradictions versus similar unrelated clauses.
+
+### Retrieval
+
+388 queries over 48 contracts from LegalBench-RAG (CUAD and ContractNLI). Recall@8: share of the gold span text retrieved
+in the top 8 passages.
+
+| Configuration | Single contract | All 48 contracts |
+|---|---|---|
+| Fixed 500-character chunks, dense only | 69.4% | 22.3% |
+| Clause chunks with section titles, hybrid | 84.6% | 54.1% |
+| Plus query adapter and blended reranker (production) | **88.8%** | **62.1%** |
+
+The query adapter was trained on 150 disjoint CUAD contracts. On question types withheld from training, dense recall@8
+rose from 69.6% to 78.7%.
+
+### Question answering
+
+36 questions on six whole contracts not used in development, half about clauses the contract does not contain. Scored
+against the CUAD annotations; no model judge. Measured before answer context was reduced to fewer passages; not re-run
+since.
+
+### Limitations
+
+- Planted conflicts are edits of single sentences, and companion documents are model-generated. Conflicts that arise
+  between independently drafted documents may be harder.
+- Labels were validated by two LLMs, not by lawyers.
+- The learned scorer is trained on CLAUSE-derived pairs from disjoint contracts. Its training distribution matches the
+  planted conflicts, which may favour it on this benchmark.
+- One run per configuration. LLM outputs vary between runs; only same-day paired comparisons are reported as differences.
+- Implied arithmetic is not computed in code.
 
 ## Run it
 

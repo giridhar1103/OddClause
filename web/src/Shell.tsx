@@ -26,7 +26,7 @@ export function Header({ children }: { children?: ReactNode }) {
       <Logo />
       <nav>
         {[["who", "Who it's for"], ["how", "How it works"], ["features", "Features"]].map(([id, name]) => <button key={id} className="link wide-only" onClick={() => go(id)}>{name}</button>)}
-        <a href="#/accuracy">Benchmarks</a>
+        <a href="#/accuracy">Evaluation</a>
         <button className="link wide-only" onClick={() => setConnect(true)}>MCP</button>
       </nav>
       {children}

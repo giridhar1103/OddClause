@@ -286,6 +286,8 @@ export interface Evals {
   realsets: {
     run_at: string; sets: number; planted: number; traps: string; before: RealScore; after: RealScore;
     extra: Record<"before" | "after", { findings: number; genuine: number }>;
+    found: Record<"before" | "after", number>; traps_hit: Record<"before" | "after", number>; trap_n: number;
+    ci: Record<string, number[]>;
     redteam: { sets: number; found: number; planted: number; traps_hit: number; traps: number } | null;
     only_before: number; only_after: number; p: number; review: string[];
     rows: { contract: string; how: "inside" | "across"; a: string; b: string; before: boolean; after: boolean }[];

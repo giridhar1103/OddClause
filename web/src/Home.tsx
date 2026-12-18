@@ -256,20 +256,20 @@ function Proof({ evals }: { evals: Evals | null }) {
   if (!rows.length) return null;
   return (
     <section id="proof">
-      <header className="sec"><h2>Measured, with the misses left in</h2><p>Scored on documents whose right answers are known, with no model marking its own work.</p></header>
+      <header className="sec"><h2>Evaluated on held-out benchmarks</h2><p>Known answers, exact 95% intervals and the misses, on the evaluation page.</p></header>
       <div className="proof">
         <figure><figcaption><b>Retrieval recall@8</b>How often the right clause is in the top 8 passages. {evals!.retrieval!.questions} expert-labelled questions.</figcaption>
           <ul className="bars">{bars.map(([name, v], i) => <li key={name} data-own={i === bars.length - 1}><span>{name}</span><i><i style={{ width: `${v}%` }} /></i><b>{v.toFixed(1)}%</b></li>)}</ul></figure>
-        {evals?.realsets ? <figure><figcaption><b>Conflicts in real contracts</b>{evals.realsets.sets} CUAD contracts with conflicts planted from CLAUSE (EACL 2026), and correct restatements as traps. None was used to build the app.</figcaption>
+        {evals?.realsets ? <figure><figcaption><b>Conflict detection, held-out real contracts</b>{evals.realsets.sets} CUAD contracts, conflicts from CLAUSE (EACL 2026), {evals.realsets.trap_n} traps.</figcaption>
           <dl className="marks">
-            <div><dd>{Math.round(evals.realsets.after.recall * evals.realsets.planted)} of {evals.realsets.planted}</dd><dt>planted conflicts found, up from {Math.round(evals.realsets.before.recall * 100)}%</dt></div>
-            <div><dd>{evals.realsets.after.traps_flagged}</dd><dt>traps flagged</dt></div>
-            <div><dd>{evals.realsets.after.tokens_per_set.toLocaleString("en-US")}</dd><dt>LLM tokens per document set</dt></div>
+            <div><dd>{Math.round(evals.realsets.after.recall * evals.realsets.planted)} of {evals.realsets.planted}</dd><dt>recall ({Math.round(evals.realsets.before.recall * 100)}% before)</dt></div>
+            <div><dd>{evals.realsets.traps_hit.after} of {evals.realsets.trap_n}</dd><dt>traps flagged</dt></div>
+            <div><dd>{evals.realsets.after.tokens_per_set.toLocaleString("en-US")}</dd><dt>LLM tokens per set</dt></div>
           </dl></figure>
           : evals?.conflicts && <figure><figcaption><b>Conflict detection</b>{evals.conflicts.documents} documents written with planted conflicts, and traps that only look like conflicts.</figcaption>
           <dl className="marks">{evals.conflicts.summary.map((x) => <div key={x.label}><dd>{x.value}</dd><dt>{x.label}</dt></div>)}</dl></figure>}
       </div>
-      <a className="text-link" href="#/accuracy">See every test, including what it got wrong <ArrowRight size={15} /></a>
+      <a className="text-link" href="#/accuracy">Full evaluation report <ArrowRight size={15} /></a>
     </section>
   );
 }
