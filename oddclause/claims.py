@@ -56,8 +56,8 @@ def sentences(text: str, start: int, end: int) -> list[tuple[int, int]]:
     return [piece for a, b in (_trim(text, *c) for c in cuts) if b > a for piece in (_unrun(text, a, b) if UNRUN else [(a, b)])]
 
 
-# Off by default: it changes how long clauses are cut, and runs with it found fewer real problems.
-UNRUN = os.environ.get("ODDCLAUSE_UNRUN", "0") == "1"
+# Break runs of unpunctuated lines (table notes, headings) so the sentence after them stands alone.
+UNRUN = os.environ.get("ODDCLAUSE_UNRUN", "1") == "1"
 _LINE_START = re.compile(r"\n(?=[A-Z(\"“])")
 _OPEN_END = re.compile(r"(?:[,;:(\-–]|\b(?:and|or|of|the|a|an|to|in|on|by|for|with|that|which|its|their|any|all|each|per|under|than|as))\s*$", re.I)
 

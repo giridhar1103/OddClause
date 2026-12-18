@@ -17,8 +17,9 @@ class FakeModel:
     def query(self, text):
         return self.passages([text])[0]
 
-    def scores(self, query, texts, batch=8):
-        return np.arange(len(texts), dtype=np.float32)
+    def scores(self, query, texts=None, batch=8):
+        """Reranker scores (query, texts) or contradiction scores (pairs)."""
+        return np.arange(len(query if texts is None else texts), dtype=np.float32)
 
 
 @pytest.fixture(scope="module")
@@ -39,6 +40,7 @@ def app(tmp_path_factory):
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(models, "embedder", FakeModel)
         patch.setattr(models, "reranker", FakeModel)
+        patch.setattr(models, "contradiction", FakeModel)
         with TestClient(api.app):
             yield api.app
 

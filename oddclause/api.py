@@ -42,6 +42,7 @@ async def lifespan(_: FastAPI):
             yield
     finally:
         await asyncio.to_thread(ingest.stop)
+        models.release()
 
 
 app = FastAPI(title="OddClause", lifespan=lifespan, docs_url=None, redoc_url=None,

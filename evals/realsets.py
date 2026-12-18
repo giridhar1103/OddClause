@@ -422,7 +422,17 @@ def publish(before: str, after: str, review: list[str]) -> None:
         for c, xa, xb in zip(planted, ra["stages"], rb["stages"]):
             rows.append({"contract": rb["name"].split("_")[0].split("-")[0][:40], "how": c["how"],
                          "a": c["sides"][0][1][:220], "b": c["sides"][1][1][:220], "before": xa["found"], "after": xb["found"]})
-    out = {"run_at": time.strftime("%Y-%m-%d"), "sets": len(B), "planted": len(fb), "traps": sb["traps_flagged"],
+    extra = {}
+    for name, run in (("before", A), ("after", B)):
+        rows_ = [f for r in run for f in r["findings"] if f["title"] in r["unplanned"]]
+        extra[name] = {"findings": len(rows_), "genuine": sum(f.get("genuine", False) for f in rows_)}
+    red = Path("data/bench/runs/redteam-final-heldout.json")
+    redteam = None
+    if red.exists():
+        rr = json.loads(red.read_text())
+        redteam = {"sets": len(rr), "found": sum(bool(x["found"]) for r in rr for x in r["rows"]), "planted": sum(len(r["rows"]) for r in rr),
+                   "traps_hit": sum(bool(t) for r in rr for t in r["traps"]), "traps": sum(len(r["traps"]) for r in rr)}
+    out = {"run_at": time.strftime("%Y-%m-%d"), "sets": len(B), "extra": extra, "redteam": redteam, "planted": len(fb), "traps": sb["traps_flagged"],
            "before": sa, "after": sb, "only_before": only_a, "only_after": only_b, "p": round(p, 4), "review": review, "rows": rows}
     Path("evals/results/realsets.json").write_text(json.dumps(out, indent=1))
     print(json.dumps({k: v for k, v in out.items() if k != "rows"}, indent=1))
@@ -441,5 +451,6 @@ def compare(x: str, y: str) -> None:
 
 if __name__ == "__main__":
     {"build": lambda: build(*map(int, sys.argv[2:6]), *sys.argv[6:7]), "run": lambda: run(sys.argv[2], *(sys.argv[3:4] or ["test"])),
-     "compare": lambda: compare(sys.argv[2], sys.argv[3]), "local": lambda: local(*(sys.argv[2:3] or ["dev"])), "validate": lambda: validate(*sys.argv[2:3]), "review": lambda: review(sys.argv[2]),
+     "compare": lambda: compare(sys.argv[2], sys.argv[3]), "local": lambda: local(*(sys.argv[2:3] or ["dev"])), "validate": lambda: validate(*sys.argv[2:3]),
+     "publish": lambda: publish(sys.argv[2], sys.argv[3], json.loads(Path(sys.argv[4]).read_text())), "review": lambda: review(sys.argv[2]),
      "score": lambda: print(json.dumps(score(checked(json.loads((RUNS / f"{sys.argv[2]}.json").read_text()))), indent=1))}[sys.argv[1]]()

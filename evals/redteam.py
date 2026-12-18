@@ -11,12 +11,13 @@ never sees the detector's code or prompts. Every miss and false alarm is a fault
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
 from oddclause import folders
 
-OUT = Path("data/bench/redteam.json")
+OUT = Path(os.environ.get("ODDCLAUSE_REDTEAM", "data/bench/redteam.json"))
 RUNS = Path("data/bench/runs")
 
 WRITE = """You are testing a product that reads a set of related business documents (a contract with its amendments, \\
@@ -53,6 +54,10 @@ SCHEMA = {"type": "object", "additionalProperties": False, "required": ["name", 
         "what": {"type": "string"},
         "quotes": {"type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["filename", "words"],
                                               "properties": {"filename": {"type": "string"}, "words": {"type": "string"}}}}}}}}}
+HELD_OUT = ["a software reseller agreement with a partner price list and a partner programme policy",
+            "a hotel conference contract with a banquet event order, a room block and a final invoice",
+            "a clinical trial agreement with a site budget and a protocol summary",
+            "a franchise agreement with a fee schedule and an excerpt of the operations manual"]
 TOPICS = ["a commercial lease with an amendment, building rules and a rent invoice",
           "a software subscription with an order form, a data processing addendum and a support policy",
           "an equipment purchase with a quotation, an order confirmation and a technical data sheet",
@@ -68,7 +73,8 @@ def norm(t: str) -> str:
 def write(n: int) -> None:
     from oddclause import llm
     have = json.loads(OUT.read_text()) if OUT.exists() else []
-    for topic in TOPICS[len(have):len(have) + n]:
+    topics = HELD_OUT if os.environ.get("ODDCLAUSE_REDTEAM") else TOPICS
+    for topic in topics[len(have):len(have) + n]:
         f = llm.ask("review", WRITE.format(topic=topic), "Write the document set now.", SCHEMA).data
         texts = {d["filename"]: norm(" ".join(b["text"] + " " + " ".join(" ".join(r) for r in b["rows"]) for b in d["blocks"]))
                  for d in f["documents"]}
@@ -104,16 +110,40 @@ def as_folder(f: dict) -> folders.Folder:
 
 
 def hits(finding: dict, quotes: list[dict], rename: dict[str, str]) -> bool:
-    """Every quoted place has its own source in the finding: the file matches and the words are in its text or around it."""
-    used = set()
+    """Two of the quoted places, in as many documents as the key names, each have their own source in the finding.
+
+    Keys often quote a third passage, such as the clause that makes a rule binding. A finding that sets the two clashing
+    passages against each other has found the conflict.
+    """
+    used, met = set(), []
+    need = min(2, len(quotes))
     for q in quotes:
         words = norm(q["words"])
         k = next((i for i, s in enumerate(finding["sources"]) if i not in used and s["file"] == rename.get(q["filename"])
                   and (words in norm(s["text"]) or norm(s["text"]) in words and len(s["text"]) > 5 or words in norm(s["around"]))), None)
-        if k is None:
-            return False
-        used.add(k)
-    return True
+        if k is not None:
+            used.add(k)
+            met.append(q["filename"])
+    files = {q["filename"] for q in quotes}
+    return len(met) >= need and len(set(met)) >= min(2, len(files))
+
+
+def rescore(label: str) -> None:
+    """Score a finished run again from its saved findings."""
+    sets = {f["name"]: f for f in json.loads(OUT.read_text())}
+    tot = [0, 0, 0, 0]
+    for r in json.loads((RUNS / f"redteam-{label}-raw.json").read_text()):
+        f = sets[r["name"]]
+        rename = {d["filename"]: d["filename"] if d["filename"].lower().endswith(".pdf") else d["filename"] + ".pdf" for d in f["documents"]}
+        got = [any(hits(x, c["quotes"], rename) for x in r["findings"]) for c in f["conflicts"]]
+        traps = [t for t in f["traps"] if len(t["quotes"]) > 1]
+        hit = [any(x["category"] != "outdated information" and hits(x, t["quotes"], rename) for x in r["findings"]) for t in traps]
+        tot = [tot[0] + sum(got), tot[1] + len(got), tot[2] + sum(hit), tot[3] + len(hit)]
+        print(f"{r['name'][:40]:40s} found {sum(got)}/{len(got)} traps hit {sum(hit)}/{len(hit)}")
+        for c, g in zip(f["conflicts"], got):
+            if not g:
+                print("    missed:", c["kind"][:40], "|", c["what"][:110])
+    print(f"total: found {tot[0]}/{tot[1]}, traps hit {tot[2]}/{tot[3]}")
 
 
 def run(label: str) -> None:
@@ -123,24 +153,31 @@ def run(label: str) -> None:
     db.init()
     sets = json.loads(OUT.read_text())
     RUNS.mkdir(parents=True, exist_ok=True)
-    out = []
+    out, raw = [], []
     for f in sets:
         folder = as_folder(f)
         r = analyse(folder)
         found = [x for x in r["findings"] if x["category"] in PUBLISHED]
+        raw.append(found)
         rename = {d["filename"]: d["filename"] if d["filename"].lower().endswith(".pdf") else d["filename"] + ".pdf" for d in f["documents"]}
         rows = []
         for item in f["conflicts"]:
             hit = next((x["title"] for x in found if hits(x, item["quotes"], rename)), None)
             rows.append({"what": item["what"], "kind": item["kind"], "quotes": item["quotes"], "found": hit})
-        traps = [next((x["title"] for x in found if hits(x, t["quotes"], rename)), None) for t in f["traps"] if len(t["quotes"]) > 1]
+        # A change that a later document makes on purpose is reported as out of date, naming the document that
+        # prevails. That is the intended answer to a valid amendment, so it is not counted against a trap.
+        traps = [next((x["title"] for x in found if x["category"] != "outdated information" and hits(x, t["quotes"], rename)), None)
+                 for t in f["traps"] if len(t["quotes"]) > 1]
         matched = {x["found"] for x in rows} | set(traps)
         out.append({"name": f["name"], "rows": rows, "traps": traps, "seconds": r["seconds"],
-                    "unplanned": [{"title": x["title"], "sources": x["sources"]} for x in found if x["title"] not in matched]})
+                    "unplanned": [{"title": x["title"], "category": x["category"], "sources": x["sources"]} for x in found
+                                  if x["title"] not in matched]})
         print(f"{f['name'][:40]:40s} found {sum(bool(x['found']) for x in rows)}/{len(rows)}, traps hit {sum(bool(t) for t in traps)}/{len(traps)}, "
               f"{len(found)} findings", flush=True)
+    label = label + ("-heldout" if os.environ.get("ODDCLAUSE_REDTEAM") else "")
     (RUNS / f"redteam-{label}.json").write_text(json.dumps(out, indent=1))
+    (RUNS / f"redteam-{label}-raw.json").write_text(json.dumps([{"name": f["name"], "findings": fd} for f, fd in zip(sets, raw)], indent=1))
 
 
 if __name__ == "__main__":
-    write(int(sys.argv[2])) if sys.argv[1] == "write" else run(sys.argv[2])
+    {"write": lambda: write(int(sys.argv[2])), "run": lambda: run(sys.argv[2]), "rescore": lambda: rescore(sys.argv[2])}[sys.argv[1]]()

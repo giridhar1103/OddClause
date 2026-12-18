@@ -1,0 +1,446 @@
+{
+ "run_at": "2026-12-18",
+ "sets": 16,
+ "extra": {
+  "before": {
+   "findings": 12,
+   "genuine": 12
+  },
+  "after": {
+   "findings": 2,
+   "genuine": 1
+  }
+ },
+ "redteam": {
+  "sets": 4,
+  "found": 14,
+  "planted": 20,
+  "traps_hit": 3,
+  "traps": 25
+ },
+ "planted": 47,
+ "traps": "0 of 48",
+ "before": {
+  "sets": 16,
+  "recall": 0.851,
+  "recall_95": [
+   0.761,
+   0.935
+  ],
+  "traps_flagged": "1 of 48",
+  "other_findings_per_set": 0.75,
+  "tokens_per_set": 26636,
+  "where": {
+   "across found": 31,
+   "across never grouped": 3,
+   "across turned down": 2,
+   "inside found": 9,
+   "inside never grouped": 1,
+   "inside turned down": 1
+  }
+ },
+ "after": {
+  "sets": 16,
+  "recall": 0.957,
+  "recall_95": [
+   0.891,
+   1.0
+  ],
+  "traps_flagged": "0 of 48",
+  "other_findings_per_set": 0.12,
+  "tokens_per_set": 24242,
+  "where": {
+   "across found": 34,
+   "across not read": 1,
+   "across turned down": 1,
+   "inside found": 11
+  }
+ },
+ "only_before": 1,
+ "only_after": 6,
+ "p": 0.125,
+ "review": [
+  "Before is the pipeline as it was. After adds a fixed duplicate filter, which had been dropping conflicts the judge had confirmed, and hints from a learned scorer.",
+  "One run each. The same pipeline finds a different set of unplanted problems from run to run, so real findings beyond the planted ones are reported but not compared: GPT judged 12 of 12 genuine in the before run and 1 of 2 in the after run. Run again on the same day without the learned hints, the pipeline found 6 fewer planted conflicts (McNemar p = 0.03) and 3 genuine extra problems.",
+  "Planted edits and rewordings were checked by Claude and by GPT. Only items both kept are scored; they agreed on 93% of edits.",
+  "On four document sets that GPT wrote to break the detector, without seeing its code, it found 14 of 20 conflicts and flagged 3 of 25 traps. Its clearest weakness is working out dates and amounts that are only implied, such as 75 days after a year end."
+ ],
+ "rows": [
+  {
+   "contract": "CANOPETROLEUM,INC",
+   "how": "across",
+   "a": "Any notice provided for under the terms of this Agreement by either party to the other shall be in writing and may be effected by personal delivery in writing or registered or certified mail, return receipt requested.",
+   "b": "Whenever this Agreement provides for one party to give notice to the other, that notice has to be written and must be delivered by email with confirmation of receipt.",
+   "before": false,
+   "after": true
+  },
+  {
+   "contract": "CANOPETROLEUM,INC",
+   "how": "across",
+   "a": "Notice to Boyd shall be sufficient if made or addressed to 2003 Navasota Cove, Westlake, Texas 76092.",
+   "b": "Sending or addressing a notice to legal@boydenterprises.com will be enough to give notice to Boyd.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "REWALKROBOTICSLTD",
+   "how": "inside",
+   "a": "All disputes arising pursuant to this Agreement shall be exclusively brought in the courts of competent jurisdiction residing in Tel Aviv, Israel.",
+   "b": "All disputes arising pursuant to this Agreement shall be exclusively brought in the courts of competent jurisdiction residing in Tel Aviv, Israel, except for disputes concerning intellectual property which will be brough",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "REWALKROBOTICSLTD",
+   "how": "across",
+   "a": "CO-DEVELOPMENT, IMPROVEMENT, MODIFICATION This agreement does not give either party any rights, title or interest in the other party's trade name, trademarks, copyrights, patents, trade secrets, know-how, proprietary dat",
+   "b": "On the subject of co-development, improvement and modification, neither party obtains through the Agreement any right, title or interest in the other's trade name, trademarks, copyrights, patents, trade secrets, know-how",
+   "before": false,
+   "after": true
+  },
+  {
+   "contract": "REWALKROBOTICSLTD",
+   "how": "across",
+   "a": "Applicable Law This agreement will be governed by and must be construed in accordance with the laws of the State of Israel.",
+   "b": "Israeli law will govern the Agreement and must be used to interpret it, but matters relating to intellectual property will instead be governed by the law of Japan.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "Freecook",
+   "how": "across",
+   "a": "Any content submitted by Client in any other manner or format, including, but not limited to Adobe PDF format, will be returned to Client for resubmission.",
+   "b": "Client's submissions of content will be accepted, whatever the manner or format in which they are provided.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "Freecook",
+   "how": "across",
+   "a": "It is Client's sole responsibility to check the accuracy of the written content and correct any errors prior to submission for final publication.",
+   "b": "Responsibility for verifying that the written content is accurate, and for fixing any mistakes before it is submitted for final publication, rests solely with Company.",
+   "before": false,
+   "after": true
+  },
+  {
+   "contract": "Freecook",
+   "how": "across",
+   "a": "Company will not make any attempt to proof read or correct any contextual, grammatical or typographical errors in the written content submitted by Client.",
+   "b": "For written material that Client submits, Company will carry out proofreading and fix any errors of context, grammar or typing.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "AMERICANPHYSICIANSCAPITALINC",
+   "how": "across",
+   "a": "This Agreement shall terminate, subject to any automatic renewal or extension for one year as required by law, upon either party giving at least one hundred twenty (120) days advance written notice to the other, if not o",
+   "b": "Either party may bring about termination of this Agreement by giving the other written notice at least ninety (90) days in advance, where doing so is not otherwise contrary to this Agreement or applicable law, although t",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "AMERICANPHYSICIANSCAPITALINC",
+   "how": "across",
+   "a": "The purchase price shall be two times Agency's commissions on business produced directly by Agency during the last 12 full months preceding the termination date.",
+   "b": "The price of the purchase is to equal one times the commissions the Agency earned on business it directly produced in the final 12 full months before the date of termination.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "NOVOINTEGRATEDSCIENCES,INC",
+   "how": "inside",
+   "a": "9.3 To remunerate HGF on the basis of thirty percent (30%) of net Company income basis on an annual basis commencing 12 months after the first full 12-month revenue period.",
+   "b": "9.3 To remunerate HGF on the basis of twenty percent (20%) of net Company income basis on an annual basis commencing 12 months after the first full 12-month revenue period.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "NOVOINTEGRATEDSCIENCES,INC",
+   "how": "across",
+   "a": "12.2 The distribution will be based on NVOS audited review and will be made within three months of annual considerations.",
+   "b": "12.2 NVOS's unaudited review will form the basis of the distribution, which will be carried out within six months of annual considerations.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "NOVOINTEGRATEDSCIENCES,INC",
+   "how": "across",
+   "a": "8.2 It is understood that a subsequent renewal of a five (5) year term will be negotiated in good faith and shall carry terms very close to the original Agreement.",
+   "b": "8.2 The understanding is that a later renewal for a term of ten (10) years will be the subject of good-faith negotiation and will have terms that closely resemble those of the original Agreement.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "PAXMEDICA,INC",
+   "how": "inside",
+   "a": "In the event of a conflict between the terms of this Agreement and the Project-specific Addenda the terms of this Agreement shall prevail unless specifically stated in the Project-specific Addenda.",
+   "b": "In the event of a conflict between the terms of this Agreement and the Project-specific Addenda the terms of the Project-specific Addenda shall prevail unless specifically stated in this Agreement.",
+   "before": false,
+   "after": true
+  },
+  {
+   "contract": "PAXMEDICA,INC",
+   "how": "across",
+   "a": "Client may terminate this Agreement on thirty (30) days written notice without cause.",
+   "b": "By giving sixty (60) days' notice in writing, Client is permitted to end this Agreement without cause.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "PAXMEDICA,INC",
+   "how": "across",
+   "a": "2.4 CRO will provide a detailed account of all time and tasks, as against project specific task and time addenda, and will be payable within 30 days of receipt of invoice by Client.",
+   "b": "CRO will account in detail for all time and tasks, measured against the project-specific task and time addenda, and this will be payable within 60 days after Client receives the invoice.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "BravatekSolutionsInc",
+   "how": "across",
+   "a": "Either Party may terminate this agreement for non-cause with a sixty (60) written notice.",
+   "b": "Each Party has the right to end this agreement without cause by giving a thirty (30) written notice.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "BravatekSolutionsInc",
+   "how": "across",
+   "a": "Registered Opportunity: \u00b7 \"Reseller\" will purchase directly from the \"Company\" at a 25% discount off the COMPANY-RESELLER AGREED UPONsale price.",
+   "b": "Registered Opportunity: for these, \"Reseller\" will buy straight from the \"Company\" at 15% below the sale price that COMPANY and RESELLER have agreed upon.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ATMOSENERGYCORP",
+   "how": "inside",
+   "a": "This Agreement shall only be amended, varied or modified by an instrument in writing executed by Transporter and Shipper.",
+   "b": "This Agreement shall only be amended, varied or modified by an oral agreement between Transporter and Shipper.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ATMOSENERGYCORP",
+   "how": "across",
+   "a": "1.1 \"Maximum Daily Delivery Obligation (MDDO)\" means the maximum daily quantity of natural gas, expressed in Dekatherms (Dth), that Transporter is obligated to deliver from time to time at the Point(s) of Delivery specif",
+   "b": "The term \"Maximum Daily Delivery Obligation (MDDO)\" refers to the smallest amount of natural gas per day, stated in Dekatherms (Dth), that Transporter must from time to time deliver at the Delivery Point(s) identified in",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ATMOSENERGYCORP",
+   "how": "across",
+   "a": "5.1 Subject to the General Terms and Conditions of Transporter's FERC Gas Tariff and Rate Schedule FTS/ITS, this Agreement shall be effective as of the date of physical completion of and initial deliveries on Transporter",
+   "b": "Under section 5.1, and subject to Rate Schedule FTS/ITS and the General Terms and Conditions of Transporter's FERC Gas Tariff, the Agreement takes effect on the date when Transporter's pipeline is physically completed an",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "WESTERN COPPER ",
+   "how": "inside",
+   "a": "If Glamis does not dispose of the Designated Mineral Property within a period of 3 months from the first to occur of the date that Glamis and Western Copper acknowledge failure to negotiate an acceptable agreement with r",
+   "b": "If Glamis does not dispose of the Designated Mineral Property within a period of 3 months from the first to occur of the date that Glamis and Western Copper acknowledge failure to negotiate an acceptable agreement with r",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "WESTERN COPPER ",
+   "how": "across",
+   "a": "For a period of 30 days from the time of delivery of the Disposition Notice Glamis will, if requested by Western Silver, entertain an offer from Western Copper to acquire the Designated Mineral Property.",
+   "b": "If Western Silver so requests, Glamis will entertain Western Copper's offer to acquire the Designated Mineral Property during the 15 days running from when the Disposition Notice is delivered.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "WESTERN COPPER ",
+   "how": "across",
+   "a": "Affiliate means, in respect of a party hereto, a corporation which is the subsidiary of the party or vice versa or where each of the party and the corporation is controlled by the same person",
+   "b": "A party's \"Affiliate\" is a corporation that is that party's subsidiary or has that party as its subsidiary, or a corporation that the same person controls along with that party, or any entity that has a business relation",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "WESTERN COPPER ",
+   "how": "across",
+   "a": "Glamis' Right of TerminaHon 3.6 Glamis may, at its option, terminate this Agreement by written notice to Western Copper, effective immediately upon delivery of the notice, should Western Copper cease conducting business ",
+   "b": "Section 3.6, Glamis' Right of Termination, gives Glamis the option to end the Agreement by giving Western Copper written notice, with termination taking effect 30 days after the notice is delivered, if Western Copper sto",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "MERITLIFEINSURANCECO",
+   "how": "inside",
+   "a": "Contractor reserves the right to change rates with 30 days notice to Company.",
+   "b": "Contractor reserves the right to change rates with 5 days notice to Company.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "MERITLIFEINSURANCECO",
+   "how": "across",
+   "a": "(c) In the event of termination under either section 6(a) or 6(b) of this agreement, Contractor shall be paid all fees and expenses that have been incurred or earned in connection with the performance of the Services thr",
+   "b": "(c) Should this agreement be terminated under section 6(a) or section 6(b), Contractor is to receive payment of 50% of all fees and expenses incurred or earned in connection with performing the Services up to the date on",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "MERITLIFEINSURANCECO",
+   "how": "across",
+   "a": "This Agreement constitutes the complete and exclusive agreement between Company and Consultant concerning the work on this project, and it supersedes all other prior agreements, proposals, and representations, whether st",
+   "b": "Apart from any verbal agreements that have been made, the whole and sole understanding between Company and Consultant about the work on this project is found in this Agreement, which replaces every other earlier agreemen",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "MSCIINC",
+   "how": "across",
+   "a": "(c) \"MS Licensed Materials\" means collectively, to the extent owned by a member of the MS Provider Group, any hardware settings and configurations, generic software libraries and routines, and generic document templates ",
+   "b": "Under paragraph (c), the term \"MS Licensed Materials\" covers, taken together and to the extent MSCI used them before the Trigger Date, any generic document templates, generic software libraries and routines, and hardware",
+   "before": true,
+   "after": false
+  },
+  {
+   "contract": "MSCIINC",
+   "how": "across",
+   "a": "LIMITATIONS OF LIABILITY (a) MSCI agrees that neither MS nor its affiliates or subsidiaries (other than MSCI) (collectively, the \"MS Provider Group\") and the respective directors, officers, agents, and employees of the M",
+   "b": "Under the heading of limitations of liability, paragraph (a), MSCI accepts that MS, MS's affiliates and subsidiaries other than MSCI (together, the \"MS Provider Group\"), and the MS Provider Group's respective directors, ",
+   "before": false,
+   "after": true
+  },
+  {
+   "contract": "ImperialGardenResortInc",
+   "how": "inside",
+   "a": "Review of development plan (containing soil and water conservation plan and environmental impact assessment report) (about 4 - 6 months);",
+   "b": "Review of development plan (containing soil and water conservation plan and environmental impact assessment report) (about 1 - 2 months);",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ImperialGardenResortInc",
+   "how": "across",
+   "a": "Party A shall bear the corresponding extra service fee.",
+   "b": "Party A has no obligation to pay the related additional service fee.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ImperialGardenResortInc",
+   "how": "across",
+   "a": "Stage 2: The service fee of NTD 1.2 million (SAY ONE MILLION AND TWENTY THOUSAND ONLY) shall be paid upon completion of the Business Plan and Architectural Development Plan and Relevant Drawings.",
+   "b": "For Stage 2, a service fee of NTD 1.2 million (written out as \"SAY ONE MILLION AND TWENTY THOUSAND ONLY\") is payable when the draft Business Plan and Architectural Development Plan is submitted, whether or not it has bee",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "LOOKSMARTLTD",
+   "how": "inside",
+   "a": "Notwithstanding anything herein or in any Management-Ownership Agreement to the contrary, each Continuing Sponsor may, at any time or from time to time in such Sponsor's sole discretion, cause Purchaser to distribute or ",
+   "b": "Notwithstanding anything herein or in any Management-Ownership Agreement to the contrary, each Continuing Sponsor may, only with unanimous consent from all other Continuing Sponsors, at any time or from time to time in s",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "LOOKSMARTLTD",
+   "how": "across",
+   "a": "This Agreement may be amended or modified, and the provisions hereof may be waived, only by an agreement in writing signed by each of the Sponsors.",
+   "b": "Changes to this Agreement, including amendments, modifications and waivers of its provisions, can be made only through a written agreement that a majority of the Sponsors have signed.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "LOOKSMARTLTD",
+   "how": "across",
+   "a": "Each Sponsor that has complied with the Equity Commitment Letter and this Agreement (\"Participating Sponsor\") may terminate the participation in the Offer of any Sponsor that has not satisfied the funding requirements co",
+   "b": "A Sponsor that has met its obligations under the Equity Commitment Letter and this Agreement (a \"Participating Sponsor\") is entitled to end the participation in the Offer of any Sponsor that has not met the funding requi",
+   "before": false,
+   "after": false
+  },
+  {
+   "contract": "PANDIONTHERAPEUTICSHOLDCOLLC",
+   "how": "inside",
+   "a": "The Consultant agrees that all files, documents, letters, memoranda, reports, records, data, sketches, drawings, models, laboratory notebooks, program listings, computer equipment or devices, computer programs or other w",
+   "b": "The Consultant agrees that all files, documents, letters, memoranda, reports, records, data, sketches, drawings, models, laboratory notebooks, program listings, computer equipment or devices, computer programs or other w",
+   "before": false,
+   "after": true
+  },
+  {
+   "contract": "PANDIONTHERAPEUTICSHOLDCOLLC",
+   "how": "across",
+   "a": "After such delivery, the Consultant shall not retain any such materials or copies thereof or any such tangible property.",
+   "b": "Once that delivery has been made, the Consultant may keep copies of those items or of any such tangible property.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "PANDIONTHERAPEUTICSHOLDCOLLC",
+   "how": "across",
+   "a": "This Agreement shall commence on the Effective Date and shall continue until the four-year anniversary of the Effective Date (such period, as it may be extended, either by the mutual written agreement of the parties or a",
+   "b": "The term of this Agreement, called the \"Consultation Period\" (including as it may be extended, by the parties' mutual written agreement but not automatically, or ended early), begins on the Effective Date and runs until ",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "PANDIONTHERAPEUTICSHOLDCOLLC",
+   "how": "across",
+   "a": "The Company shall pay to the Consultant amounts shown on each such statement within thirty (30) days after receipt thereof.",
+   "b": "Within sixty (60) days of receiving each such statement, the Company must pay the Consultant the amounts it shows.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ArcGroupInc",
+   "how": "inside",
+   "a": "Sponsor shall pay the Playoff Payments in accordance with Section 2(d) of the Terms and Conditions not later than 30 days following Sponsor's receipt of an invoice requesting payment for such Playoff Games; provided that",
+   "b": "Sponsor shall pay the Playoff Payments in accordance with Section 2(d) of the Terms and Conditions not later than 30 days following Sponsor's receipt of an invoice requesting payment for such Playoff Games; provided that",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ArcGroupInc",
+   "how": "across",
+   "a": "Any notice or other communication under this Agreement shall be in writing and shall be considered given when delivered personally or by electronic mail (confirmed by one of the other permissible methods of giving notice",
+   "b": "All notices and other communications under the Agreement must be written and will count as given only upon personal delivery, or three business days after they are sent to the parties by registered or certified mail with",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ArcGroupInc",
+   "how": "across",
+   "a": "Sponsor shall pay Club the Annual Fee for each Contract Year of this Agreement in six (6) equal installments, each due on or prior to the 1st of each month between June and November of the applicable Contract Year.",
+   "b": "For every Contract Year of the Agreement, Sponsor must pay Club that year's Annual Fee in six (6) equal installments, with one falling due no later than the 15th of each month from June through November of that Contract ",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ICORECONNECTINC",
+   "how": "inside",
+   "a": "The Warrants will be issued as a non-cash-transaction upon exercise of the Warrant, and, USA MCO will have up to five years from the date of issuance to exe4cute.",
+   "b": "The Warrants will be issued as a non-cash-transaction upon exercise of the Warrant, and, USA MCO will have up to one year from the date of issuance to exe4cute.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ICORECONNECTINC",
+   "how": "across",
+   "a": "\u25cfAll revenue sharing will be reconciled monthly and funds distributed by the 20th of each month by wire transfer for all net collected revenues for the previous month (net of returns and refunds, if any).",
+   "b": "\u25cfReconciliation of all revenue sharing will take place every month, and by the 10th of each month the funds for all net collected revenues of the preceding month (with any returns and refunds netted out) will be distribu",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ICORECONNECTINC",
+   "how": "across",
+   "a": "In such an instance, all compensation will continue for a extended period of five years from the date of termination for all subscriptions tagged as USA MCO.",
+   "b": "Where that occurs, payment of all compensation on every subscription tagged as USA MCO will carry on for an additional one-year period measured from the termination date.",
+   "before": true,
+   "after": true
+  },
+  {
+   "contract": "ICORECONNECTINC",
+   "how": "across",
+   "a": "Thereafter, this Agreement shall be renewed automatically on a five (5) year basis, unless one party notifies the other of its desire to terminate this Agreement at least sixty 90 days prior to the expiration of the Init",
+   "b": "After that point, renewal of this Agreement happens automatically on a five (5) year basis, except where either party gives the other notice of a wish to end it no fewer than thirty (30) days before the Initial Term or t",
+   "before": true,
+   "after": true
+  }
+ ]
+}

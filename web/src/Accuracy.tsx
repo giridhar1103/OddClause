@@ -312,6 +312,7 @@ function RealContracts({ r }: { r: NonNullable<Evals["realsets"]> }) {
       <dl className="figures">
         <div><dt>planted conflicts found</dt><dd>{pct(r.after.recall)}</dd><small>{Math.round(r.after.recall * r.planted)} of {r.planted}, 95% interval {pct(r.after.recall_95[0])} to {pct(r.after.recall_95[1])}</small></div>
         <div><dt>traps flagged</dt><dd>{r.after.traps_flagged}</dd><small>correct restatements reported as conflicts</small></div>
+        {r.redteam && <div><dt>adversarial sets written by GPT</dt><dd>{r.redteam.found} of {r.redteam.planted}</dd><small>conflicts found in {r.redteam.sets} sets built to break it, {r.redteam.traps_hit} of {r.redteam.traps} traps flagged</small></div>}
         <div><dt>LLM tokens per set</dt><dd>{r.after.tokens_per_set.toLocaleString("en-US")}</dd><small>a contract of 6 to 26 thousand characters and a second document</small></div>
       </dl>
       <div className="pair">

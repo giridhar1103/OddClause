@@ -147,3 +147,11 @@ def embedder() -> Embedder:
 @lru_cache(1)
 def reranker() -> Reranker:
     return Reranker()
+
+
+def release() -> None:
+    """Drop the loaded models. ONNX Runtime can abort the process if a session is torn down while Python is exiting."""
+    import gc
+    for f in (embedder, reranker, contradiction):
+        getattr(f, "cache_clear", lambda: None)()
+    gc.collect()

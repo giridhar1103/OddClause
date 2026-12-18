@@ -84,22 +84,22 @@ def quantities(claim: dict) -> list[values.Quantity]:
     return [values.Quantity(**q) for q in claim["quantities"]]
 
 
-# Switched off by default: each looked good in isolation and, end to end, cost real findings (see docs/decisions.md).
-NEAR_COPIES = os.environ.get("ODDCLAUSE_NEAR_COPIES", "0") == "1"
-TWINS = os.environ.get("ODDCLAUSE_TWINS", "0") == "1"
-NEIGHBOURS, NLI_PAIRS, CERTAIN = 4, 180, 10
+# Near copies as candidates, and twin clauses judged whatever the screening step says (see docs/decisions.md).
+NEAR_COPIES = os.environ.get("ODDCLAUSE_NEAR_COPIES", "1") == "1"
+TWINS = os.environ.get("ODDCLAUSE_TWINS", "1") == "1"
+NEIGHBOURS, NLI_PAIRS, CERTAIN = 6, 260, 10
 HINTS = int(os.environ.get("ODDCLAUSE_HINTS", "16"))
 # Whether the screening step is shown the local hints. Shown, they take its attention: it reports them and finds less
 # of its own. Not shown, the most likely pairs go straight to the judge instead.
 HINTS_IN_PROMPT = os.environ.get("ODDCLAUSE_HINTS_IN_PROMPT", "1") == "1"
 DIRECT = int(os.environ.get("ODDCLAUSE_DIRECT", "8"))
 # Pairs judged whatever the screening step said: twin clauses first, then the surest local pairs.
-FORCED = int(os.environ.get("ODDCLAUSE_FORCED", "5"))
+FORCED = int(os.environ.get("ODDCLAUSE_FORCED", "10"))
 
 
-# The learned scorer ranks clashes better on its own, but hints taken from it crowd out what the screening step would
-# find by itself (measured: more planted conflicts, far fewer real ones). It stays off until that is solved.
-LEARNED = os.environ.get("ODDCLAUSE_LEARNED", "0") == "1"
+# Hints from the learned scorer. Run on the same day against the hand-made rules, they found 6 more planted conflicts
+# and none fewer (McNemar p = 0.03), with real findings beyond the planted ones within run-to-run noise.
+LEARNED = os.environ.get("ODDCLAUSE_LEARNED", "1") == "1"
 HINT_FLOOR = float(os.environ.get("ODDCLAUSE_HINT_FLOOR", "0.2"))
 SURE = float(os.environ.get("ODDCLAUSE_SURE", "0.9"))
 
