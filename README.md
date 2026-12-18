@@ -10,7 +10,8 @@ questions and get answers with the sentence behind them, and a warning when that
 
 | | |
 |---|---|
-| Conflicts found on folders it had never seen | 13 of 13, no false alarms |
+| Conflicts planted in 16 real contracts it never saw | 45 of 47 (96%), no traps flagged |
+| Conflicts in document sets written by GPT to break it | 14 of 20 |
 | Right clause in the top 8 passages | 88.8%, against 69.4% for plain vector search |
 | LLM tokens for an 18 page document | about 24,000, down from about 180,000 |
 
@@ -73,17 +74,29 @@ text.
 
 Full tables are on the [accuracy page](https://giriworks.com/oddclause/#/accuracy).
 
-**Are the conflicts real?** Two folders, nine documents, written and committed before the detector saw them,
-then run once:
+**Does it find conflicts in real contracts?** `evals/realsets.py` builds test sets the way CLASH (2026) does, from real
+contracts in CUAD and edits from CLAUSE (EACL 2026) that people checked. One edit goes back into the contract next to the
+sentence it contradicts; two or three more go into an order form or side letter, reworded by a model so the two sides share
+few words; three correct restatements are traps. Claude and GPT each checked every planted edit and every rewording, and
+only items both kept are scored. None of the 16 test contracts was used to build or tune the app.
 
-| | |
-|---|---|
-| Planted conflicts found | 13 of 13 |
-| Traps left alone | 14 of 14 |
-| False alarms | 0 |
+| | Before | After |
+|---|---|---|
+| Planted conflicts found | 40 of 47 (85%) | 45 of 47 (96%), 95% interval 89 to 100% |
+| Traps flagged | 1 of 48 | 0 of 48 |
+| LLM tokens per set | 26,600, cached input not counted | 24,200, cached input counted |
 
-These folders are short and tidy, and one person wrote both the documents and the answer key. On the five
-practice folders it finds 36 of 39 and falls for 1 of 36 traps.
+Scored conflict by conflict, 6 were found only after the changes and 1 only before (exact McNemar p = 0.125). The changes
+were a duplicate filter that had been dropping conflicts the judge confirmed, and hints from a learned scorer. Problems
+beyond the planted ones vary from run to run, so they are reported but not compared: GPT judged 12 of 12 genuine in the
+before run and 1 of 2 in the after run. Rerun on the same day without the learned hints, the pipeline found 6 fewer planted
+conflicts (p = 0.03).
+
+**Can it be broken?** GPT wrote four document sets meant to break it, without seeing its code or prompts. It found 14 of 20
+conflicts and flagged 3 of 25 traps. A sentence telling AI readers to ignore conflicts had no effect. The clearest weakness
+is arithmetic that is only implied: "75 days after 31 December" is 16 March, and the model does not reliably work that out.
+
+The earlier hand-written folders (13 of 13 on two unseen folders) are still in `evals/conflicts.py`.
 
 **Is the right clause found?** 388 questions over 48 contracts from LegalBench-RAG (CUAD and
 ContractNLI), answer spans marked by lawyers. Share of the marked text found in the top 8 passages:
@@ -128,7 +141,12 @@ Then open http://localhost:8060.
 ```sh
 pytest                          # set ODDCLAUSE_TEST_DB to include the API tests
 python -m evals.retrieval       # every chunking and search setup, local, no language model
-python -m evals.conflicts       # planted conflicts and traps in folders the app never saw
+python -m evals.realsets build  # conflicts planted in real CUAD contracts (one model call per set)
+python -m evals.realsets validate review   # a second vendor's model checks the answer key
+python -m evals.realsets run NAME test     # run and score; compare A B for a paired test
+python -m evals.redteam write 4  # document sets written by GPT to break the detector
+python -m evals.pairscore       # train the learned clash scorer on CLAUSE and ContractNLI pairs
+python -m evals.conflicts       # planted conflicts and traps in hand-written folders
 python -m evals.answers         # whole PDFs, end to end, scored against lawyers' labels
 python -m evals.adapter         # fine-tune and measure the question adapter (needs PyTorch)
 ```
