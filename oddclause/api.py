@@ -608,7 +608,7 @@ def _sse(kind: str, data: dict) -> str:
 @app.get("/api/evals")
 def evals():
     out = {}
-    for name in ("retrieval", "answers", "adapter", "conflicts"):
+    for name in ("retrieval", "answers", "adapter", "conflicts", "realsets"):
         p = RESULTS / f"{name}.json"
         out[name] = json.loads(p.read_text()) if p.exists() else None
     return out

@@ -84,11 +84,22 @@ def quantities(claim: dict) -> list[values.Quantity]:
     return [values.Quantity(**q) for q in claim["quantities"]]
 
 
-NEIGHBOURS, NLI_PAIRS, CERTAIN = 6, 260, 10
+# Switched off by default: each looked good in isolation and, end to end, cost real findings (see docs/decisions.md).
+NEAR_COPIES = os.environ.get("ODDCLAUSE_NEAR_COPIES", "0") == "1"
+TWINS = os.environ.get("ODDCLAUSE_TWINS", "0") == "1"
+NEIGHBOURS, NLI_PAIRS, CERTAIN = 4, 180, 10
 HINTS = int(os.environ.get("ODDCLAUSE_HINTS", "16"))
+# Whether the screening step is shown the local hints. Shown, they take its attention: it reports them and finds less
+# of its own. Not shown, the most likely pairs go straight to the judge instead.
+HINTS_IN_PROMPT = os.environ.get("ODDCLAUSE_HINTS_IN_PROMPT", "1") == "1"
+DIRECT = int(os.environ.get("ODDCLAUSE_DIRECT", "8"))
+# Pairs judged whatever the screening step said: twin clauses first, then the surest local pairs.
+FORCED = int(os.environ.get("ODDCLAUSE_FORCED", "5"))
 
 
-LEARNED = os.environ.get("ODDCLAUSE_LEARNED", "1") == "1"
+# The learned scorer ranks clashes better on its own, but hints taken from it crowd out what the screening step would
+# find by itself (measured: more planted conflicts, far fewer real ones). It stays off until that is solved.
+LEARNED = os.environ.get("ODDCLAUSE_LEARNED", "0") == "1"
 HINT_FLOOR = float(os.environ.get("ODDCLAUSE_HINT_FLOOR", "0.2"))
 SURE = float(os.environ.get("ODDCLAUSE_SURE", "0.9"))
 
@@ -150,8 +161,8 @@ def suspects(workspace_id, claims: list[dict], fresh: set) -> tuple[list[tuple[i
             pairs[min(i, int(j)), max(i, int(j))] = like
     # Near copies are candidates too. A sentence placed under another heading can look unrelated to the embedding,
     # yet differ from its twin by one word, which is exactly how a document comes to contradict itself.
-    bags = [set(re.findall(r"[a-z0-9]+", c["statement"].lower())) for c in claims]
-    for i in range(len(claims)):
+    bags = [set(re.findall(r"[a-z0-9]+", c["statement"].lower())) for c in claims] if NEAR_COPIES else []
+    for i in range(len(bags)):
         for j in range(i + 1, len(claims)):
             if (i, j) not in pairs and len(bags[i]) > 5 and len(bags[i] & bags[j]) >= 0.6 * len(bags[i] | bags[j]) \
                     and {claims[i]["document_id"], claims[j]["document_id"]} & fresh:
@@ -162,10 +173,11 @@ def suspects(workspace_id, claims: list[dict], fresh: set) -> tuple[list[tuple[i
         # The trained scorer ranks the pairs. The hand-made rules below are kept for when it isn't there.
         order = sorted(zip(learned, best), reverse=True)
         hints = [(i, j) for p, (i, j) in order if p >= HINT_FLOOR][:HINTS]
-        sure = [(i, j) for p, (i, j) in order if p >= SURE][:CERTAIN]
+        sure = [(i, j) for p, (i, j) in order if p >= (SURE if HINTS_IN_PROMPT else 0.5)][:CERTAIN if HINTS_IN_PROMPT else DIRECT]
         runs.record(workspace_id, "nli", t0, n=len(best), kept=len(hints), possible=len(claims) * (len(claims) - 1) // 2)
         suspects.last = {(min(i, j), max(i, j)): float(p) for p, (i, j) in order}
-        return hints, (twins(claims, fresh) + [p for p in sure if p not in twins(claims, fresh)])[:CERTAIN]
+        paired = twins(claims, fresh) if TWINS else []
+        return hints, (paired + [p for p in sure if p not in paired])[:CERTAIN]
     clash = models.contradiction().scores([(claims[i]["statement"][:400], claims[j]["statement"][:400]) for i, j in best])
     ranked, certain = [], []
     for (i, j), c in zip(best, clash):
@@ -183,7 +195,7 @@ def suspects(workspace_id, claims: list[dict], fresh: set) -> tuple[list[tuple[i
     ranked.sort(reverse=True)
     certain.sort(reverse=True)
     runs.record(workspace_id, "nli", t0, n=len(best), kept=min(HINTS, len(ranked)), possible=len(claims) * (len(claims) - 1) // 2)
-    found = twins(claims, fresh)
+    found = twins(claims, fresh) if TWINS else []
     return [(i, j) for _, i, j in ranked[:HINTS]], (found + [(i, j) for _, i, j in certain if (i, j) not in found])[:CERTAIN]
 
 
@@ -236,7 +248,7 @@ def screen(workspace_id, claims: list[dict], docs: dict, fresh: set) -> list[lis
         if len(fresh) < len(docs):
             lines.append("\nOnly report matters with at least one statement from a document marked new.")
         number = {c["id"]: n for n, c in enumerate(sheet, 1)}
-        flagged = [f"{number[a]} and {number[b]}" for a, b in hints if a in number and b in number]
+        flagged = [f"{number[a]} and {number[b]}" for a, b in hints if a in number and b in number] if HINTS_IN_PROMPT else []
         if flagged:
             lines.append("\nA rough automatic check flagged these pairs as possible clashes. Include each one unless it is plainly about "
                          "different matters: " + "; ".join(flagged))
@@ -259,7 +271,7 @@ def screen(workspace_id, claims: list[dict], docs: dict, fresh: set) -> list[lis
         pass
     grouped = [{c["id"] for c in g} for g in groups]
     extra = [(claims[i], claims[j]) for i, j in certain if not any({claims[i]["id"], claims[j]["id"]} <= g for g in grouped)]
-    return join(groups + [list(p) for p in extra[:CERTAIN]])
+    return join(groups + [list(p) for p in extra[:FORCED]])
 
 
 def by_subject(sheet: list[dict]) -> list[dict]:

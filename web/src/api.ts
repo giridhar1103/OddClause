@@ -278,7 +278,16 @@ export interface RetrievalRow {
   chunking: string; context: boolean; tuned: boolean; mode: string; scope: "corpus" | "contract"; chunks: number; mean_chars: number;
   all: EvalScores; cuad: EvalScores; contractnli: EvalScores;
 }
+export interface RealScore {
+  sets: number; recall: number; recall_95: number[]; traps_flagged: string; other_findings_per_set: number; tokens_per_set: number;
+  where: Record<string, number>;
+}
 export interface Evals {
+  realsets: {
+    run_at: string; sets: number; planted: number; traps: string; before: RealScore; after: RealScore;
+    only_before: number; only_after: number; p: number; review: string[];
+    rows: { contract: string; how: "inside" | "across"; a: string; b: string; before: boolean; after: boolean }[];
+  } | null;
   retrieval: { ks: number[]; contracts: number; questions: number; run_at: string; results: RetrievalRow[] } | null;
   answers: {
     questions: number; run_at: string; model: string; review?: string[];

@@ -86,3 +86,5 @@ blockquote { margin: 10px 0 14px; padding: 10px 14px; background: var(--blue-bg)
   .panel, .viewers { grid-row: 2; grid-column: 1; } .app[data-pages="true"] .panel, .app[data-pages="false"] .viewers { display: none; } .viewers[data-count="2"] { grid-template-columns: minmax(0, 1fr); grid-template-rows: 1fr 1fr; } .select-bar button:not(.button):not(.icon) { padding: 0 8px; } .switch button { padding: 5px 11px; }
 }
 .lit-label[data-room="false"] { transform: translateY(3px); } .lit-label[data-room="true"] { transform: translate(calc(-100% - 8px), -2px); }
+.figures small { display: block; margin-top: 4px; font-size: 0.8125rem; }
+.matrix td.miss { color: var(--bad); font-weight: 600; }

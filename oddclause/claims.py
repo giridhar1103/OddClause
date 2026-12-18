@@ -8,6 +8,7 @@ and reading "45 days" needs one.
 
 from __future__ import annotations
 
+import os
 import re
 import threading
 import time
@@ -52,9 +53,11 @@ def sentences(text: str, start: int, end: int) -> list[tuple[int, int]]:
         cuts.append((at, m.start()))
         at = m.end()
     cuts.append((at, end))
-    return [piece for a, b in (_trim(text, *c) for c in cuts) if b > a for piece in _unrun(text, a, b)]
+    return [piece for a, b in (_trim(text, *c) for c in cuts) if b > a for piece in (_unrun(text, a, b) if UNRUN else [(a, b)])]
 
 
+# Off by default: it changes how long clauses are cut, and runs with it found fewer real problems.
+UNRUN = os.environ.get("ODDCLAUSE_UNRUN", "0") == "1"
 _LINE_START = re.compile(r"\n(?=[A-Z(\"“])")
 _OPEN_END = re.compile(r"(?:[,;:(\-–]|\b(?:and|or|of|the|a|an|to|in|on|by|for|with|that|which|its|their|any|all|each|per|under|than|as))\s*$", re.I)
 

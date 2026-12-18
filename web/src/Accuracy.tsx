@@ -56,9 +56,11 @@ export function Accuracy() {
         </p>
         {error && <p className="error">{error}</p>}
 
+        {data?.realsets && <RealContracts r={data.realsets} />}
+
         {data?.conflicts && (
           <section>
-            <h2>Are the conflicts real?</h2>
+            <h2>Hand-written folders</h2>
             <p>
               {data.conflicts.folders} folders with {data.conflicts.documents} documents were written with conflicts and traps
               planted in them. A trap looks like a conflict and isn't one: 60 months and five years, or 5.2 metres and 17 feet.
@@ -287,5 +289,49 @@ export function Accuracy() {
       </main>
       <Footer />
     </>
+  );
+}
+
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+/** Conflicts planted in real contracts, before and after the latest changes, scored item by item. */
+function RealContracts({ r }: { r: NonNullable<Evals["realsets"]> }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? r.rows : r.rows.filter((x) => x.before !== x.after || !x.after);
+  return (
+    <section>
+      <h2>Does it find conflicts in real contracts?</h2>
+      <p>
+        {r.sets} real contracts from CUAD, each paired with an order form, side letter or statement of work. Conflicts
+        come from CLAUSE (EACL 2026), where people checked each edit. One is put back inside the contract, so it disagrees
+        with itself, and the rest go into the second document, reworded so the two sides share few words. Three correct
+        restatements per set are traps. A second model checked that every planted edit is a real contradiction and that
+        every rewording kept its point; edits that failed are left out. None of these contracts was used to build or tune
+        the app.
+      </p>
+      <dl className="figures">
+        <div><dt>planted conflicts found</dt><dd>{pct(r.after.recall)}</dd><small>{Math.round(r.after.recall * r.planted)} of {r.planted}, 95% interval {pct(r.after.recall_95[0])} to {pct(r.after.recall_95[1])}</small></div>
+        <div><dt>traps flagged</dt><dd>{r.after.traps_flagged}</dd><small>correct restatements reported as conflicts</small></div>
+        <div><dt>LLM tokens per set</dt><dd>{r.after.tokens_per_set.toLocaleString("en-US")}</dd><small>a contract of 6 to 26 thousand characters and a second document</small></div>
+      </dl>
+      <div className="pair">
+        <Bar label="Before" value={r.before.recall * 100} />
+        <Bar label="After" value={r.after.recall * 100} strong />
+        <small>
+          Same {r.planted} conflicts, scored one by one: {r.only_after} found only after the changes, {r.only_before} only
+          before. Exact McNemar test p = {r.p < 0.001 ? "below 0.001" : r.p.toFixed(3)}.
+        </small>
+      </div>
+      {r.review.length > 0 && <><h3>What this showed</h3><ul className="notes">{r.review.map((x) => <li key={x}>{x}</li>)}</ul></>}
+      <h3>{all ? "Every planted conflict" : "Conflicts that changed or were missed"}</h3>
+      <div className="wide">
+        <table className="matrix"><thead><tr><th>Contract</th><th>Where</th><th>One side</th><th>Other side</th><th>Before</th><th>After</th></tr></thead>
+          <tbody>{shown.map((x, i) => (
+            <tr key={i}><th>{x.contract}</th><td>{x.how === "inside" ? "inside the contract" : "across documents"}</td><td>{x.a}</td><td>{x.b}</td>
+              <td className={x.before ? "" : "miss"}>{x.before ? "found" : "missed"}</td><td className={x.after ? "" : "miss"}>{x.after ? "found" : "missed"}</td></tr>
+          ))}</tbody></table>
+      </div>
+      <button className="link" onClick={() => setAll(!all)}>{all ? "Show only changes and misses" : `Show all ${r.rows.length}`}</button>
+    </section>
   );
 }

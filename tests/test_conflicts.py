@@ -207,6 +207,7 @@ def test_a_lower_document_cannot_excuse_a_ban():
 
 
 def test_twin_clauses_that_differ_in_a_number_are_found_by_code():
+    """The rule itself, which is switched off in the pipeline by default."""
     def c(i, text, doc="a"):
         return claim(i, doc, (1, 0), text, start=i * 100)
     cs = [c(1, "Either Party may terminate this Agreement by giving written notice at least six (6) months prior to the end of the term."),
