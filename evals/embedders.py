@@ -52,6 +52,22 @@ CANDIDATES: dict[str, tuple[EmbedSpec, bool, tuple[int, ...]]] = {
                              "Instruct: Given a question about a contract, retrieve the clause "
                              "that answers it\nQuery:"), False, (256,)),
 }
+
+
+def candidate(name: str) -> tuple[EmbedSpec, bool, tuple[int, ...]]:
+    """A listed model, or `local:<folder>` for a model exported by train/embedder_finetune.py."""
+    if not name.startswith("local:"):
+        return CANDIDATES[name]
+    folder = Path(name.removeprefix("local:")).resolve()
+    meta = json.loads((folder / "pooling.json").read_text())
+    return (EmbedSpec(str(folder), "model_quantized.onnx", meta["dim"], meta["pooling"],
+                      meta.get("query_prefix", "")), True, ())
+
+
+def label_of(name: str) -> str:
+    return name if not name.startswith("local:") else Path(name[6:]).resolve().parent.name
+
+
 TESTS = ("Same question types, new contracts", "New question types, new contracts",
          "A different dataset (NDAs)")
 
@@ -72,7 +88,8 @@ def groups(rows):
 
 
 def run(name: str) -> None:
-    spec, tune, sizes = CANDIDATES[name]
+    spec, tune, sizes = candidate(name)
+    name = label_of(name)
     train_docs, train_q, _, _, test_docs, test_q = splits(*legalbench.load())
     t0 = time.time()
     eix, erows = build(test_docs, test_q, spec)
@@ -90,6 +107,7 @@ def run(name: str) -> None:
             t, tr = (tix, trows) if dim == spec.dim else cut(tix, trows, dim)
             full = train(t, tr)
             half = train(t, [r for r in tr if not hidden(r[0])])
+            np.save(SCORES / f"{label}.adapter.npy", full.astype(np.float32))
         rows, saved = [], {}
         for test, adapter in zip(TESTS, (full, half, full)):
             before = per_question(e, g[test], None)
@@ -127,7 +145,7 @@ def probe(name: str) -> None:
     from oddclause.chunking import clause, contextual
 
     from .retrieval import title_of
-    spec = CANDIDATES[name][0]
+    spec = candidate(name)[0]
     docs, questions = legalbench.mini(*legalbench.load())
     texts = []
     for f, t in docs.items():
@@ -160,6 +178,7 @@ def probe(name: str) -> None:
 def probe_and_save(name: str) -> None:
     out = subprocess.run([sys.executable, "-m", "evals.embedders", "probe", name],
                          capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1]
+    name = label_of(name)
     data = json.loads(OUT.read_text())
     for m in data["models"]:
         if m["name"] == name or m["name"].startswith(name + "@"):
