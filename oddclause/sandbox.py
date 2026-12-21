@@ -6,7 +6,9 @@ and after a restart the same job would run again and take it down again. In a ch
 
 from __future__ import annotations
 
+import ctypes
 import multiprocessing
+import os
 import resource
 import threading
 import time
@@ -66,12 +68,42 @@ def run(target, *args, seconds: float, memory_mb: int, on_note=None):
         recv.close()
 
 
+NOBODY = 65534
+
+
+def _confine() -> None:
+    """Give up the network and every file permission before touching the upload. The child already has what it needs:
+    the file's bytes came with its arguments, and its results go back through the pipe. Code that took over the PDF
+    reader would find itself a user who can read nothing private and reach no one. Done only when started as root,
+    which is what dropping to another user needs."""
+    if os.getuid() != 0:
+        return
+    try:
+        os.unshare(os.CLONE_NEWNET)   # a network of its own, with nothing in it
+    except (AttributeError, OSError):
+        pass
+    try:
+        os.setgroups([])
+        os.setgid(NOBODY)
+        os.setuid(NOBODY)
+    except OSError:
+        pass  # without the capability to change user, the limits above still hold
+
+
 def _child(target, args, send, seconds: float, memory_mb: int) -> None:
     limit = memory_mb * 1024 * 1024
     resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
     cpu = int(seconds) + 5
     resource.setrlimit(resource.RLIMIT_CPU, (cpu, cpu + 5))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+    _confine()
+    # A crash must not leave a core dump behind: it would hold the uploaded contract, and the system's crash reporter
+    # keeps those in /var/crash. Set after changing user, which resets it.
+    try:
+        ctypes.CDLL(None, use_errno=True).prctl(4, 0, 0, 0, 0)   # PR_SET_DUMPABLE, 0
+    except (OSError, AttributeError):
+        pass
     try:
         send.send(("done", target(*args, lambda *note: send.send(("note", note)))))
     except MemoryError:

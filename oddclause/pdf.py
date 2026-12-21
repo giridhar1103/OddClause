@@ -20,11 +20,15 @@ from pathlib import Path
 import pdfplumber
 import pypdfium2 as pdfium
 import pypdfium2.raw as raw
+from PIL import Image
 
 from . import layout
 from .config import settings
 
 log = logging.getLogger(__name__)
+# Load every image format now. Files are read in a child that can no longer open anything from disk, and Pillow
+# otherwise loads its formats the first time it saves a picture.
+Image.init()
 # PDFium must never be entered by two threads at once. Without this, a browser that asks for several
 # pages together can hang the server.
 _engine = threading.RLock()
@@ -199,7 +203,8 @@ def _runs(raw_line: _Raw, at: int) -> list[tuple[int, int, float, float, float, 
     return out
 
 
-def parse(path: Path, on_page=None) -> Parsed:
+def parse(path: Path | bytes, on_page=None) -> Parsed:
+    """`path` may be the file's bytes, which is how the child process gets it."""
     try:
         with _engine:
             doc = pdfium.PdfDocument(path)
@@ -300,39 +305,39 @@ def _scale(page: pdfium.PdfPage, wanted: float) -> float:
 _LIMITS = ("max_pages", "max_ocr_pages", "max_chars")
 
 
-def _read_task(path: str, thumbs: str | None, limits: dict, note) -> Parsed:
+def _read_task(data: bytes, small: bool, limits: dict, note) -> tuple[Parsed, list[bytes]]:
     """Runs in a child process: read the file, then draw each page small, so a file that PDFium can't draw fails
     here and not in the service."""
     for name, value in limits.items():
         object.__setattr__(settings, name, value)
-    parsed = parse(Path(path), lambda i, n: note(i, n))
-    if thumbs:
-        Path(thumbs).mkdir(parents=True, exist_ok=True)
-        for p in parsed.pages:
-            Path(thumbs, f"{p.number}-260.webp").write_bytes(_render_local(Path(path), p.number, 260))
-    return parsed
+    parsed = parse(data, lambda i, n: note(i, n))
+    return parsed, [_render_local(data, p.number, 260) for p in parsed.pages] if small else []
 
 
 def read(path: Path, on_page=None, thumbs: Path | None = None) -> Parsed:
     """`parse`, in a child process with a time and memory limit."""
     from . import sandbox
     try:
-        return sandbox.run(_read_task, str(path), str(thumbs) if thumbs else None,
-                           {k: getattr(settings, k) for k in _LIMITS}, seconds=settings.parse_seconds,
-                           memory_mb=settings.parse_memory_mb, on_note=on_page)
+        parsed, small = sandbox.run(_read_task, path.read_bytes(), bool(thumbs), {k: getattr(settings, k) for k in _LIMITS},
+                                    seconds=settings.parse_seconds, memory_mb=settings.parse_memory_mb, on_note=on_page)
     except sandbox.Failed as e:
         log.warning("reading %s stopped: %s", path.name, e.why)
         raise PdfError({"timeout": "This file took too long to read.",
                         "memory": "This file needs more memory to read than the app allows."}.get(
                            e.why, "This file could not be read safely.")) from None
+    if thumbs and path.exists():   # not if the file was deleted while it was being read
+        thumbs.mkdir(parents=True, exist_ok=True)
+        for p, image in zip(parsed.pages, small):
+            (thumbs / f"{p.number}-260.webp").write_bytes(image)
+    return parsed
 
 
-def _tables(path: Path, pages: list[Page], text: str) -> list[Cell]:
+def _tables(path: Path | bytes, pages: list[Page], text: str) -> list[Cell]:
     """Ruled tables, cell by cell, tied to the same character offsets as the rest of the text."""
     out: list[Cell] = []
     count = 0
     try:
-        with pdfplumber.open(path) as doc:
+        with pdfplumber.open(io.BytesIO(path) if isinstance(path, bytes) else path) as doc:
             for page in pages:
                 src = doc.pages[page.number - 1]
                 drawn = len(src.rects) + len(src.lines)
@@ -414,7 +419,7 @@ def boxes_for(page_lines: list, start: int, end: int) -> list[list[float]]:
     return out
 
 
-def _picture(path: Path, number: int, scale_for):
+def _picture(path: Path | bytes, number: int, scale_for):
     with _engine:
         doc = pdfium.PdfDocument(path)
         try:
@@ -424,7 +429,7 @@ def _picture(path: Path, number: int, scale_for):
             doc.close()
 
 
-def _render_local(path: Path, number: int, width: int) -> bytes:
+def _render_local(path: Path | bytes, number: int, width: int) -> bytes:
     image = _picture(path, number, lambda page: width / max(1.0, page.get_width()))
     buf = io.BytesIO()
     image.save(buf, "WEBP", quality=82)
@@ -444,12 +449,12 @@ def _isolated(task, *args) -> bytes:
             raise PdfError("This page could not be drawn.") from e
 
 
-def _render_task(path: str, number: int, width: int, _note) -> bytes:
-    return _render_local(Path(path), number, width)
+def _render_task(data: bytes, number: int, width: int, _note) -> bytes:
+    return _render_local(data, number, width)
 
 
 def render(path: Path, number: int, width: int) -> bytes:
-    return _isolated(_render_task, str(path), number, width)
+    return _isolated(_render_task, path.read_bytes(), number, width)
 
 
 def words_in(page_lines: list, rect: list[float]) -> tuple[int, int] | None:
@@ -462,11 +467,10 @@ def words_in(page_lines: list, rect: list[float]) -> tuple[int, int] | None:
 
 def crop(path: Path, number: int, rect: list[float], width: int = 900) -> bytes:
     """Part of a page as a PNG, for reports and for reading a drawn region."""
-    return _isolated(_crop_task, str(path), number, list(rect), width)
+    return _isolated(_crop_task, path.read_bytes(), number, list(rect), width)
 
 
-def _crop_task(path: str, number: int, rect: list[float], width: int, _note) -> bytes:
-    path = Path(path)
+def _crop_task(path: bytes, number: int, rect: list[float], width: int, _note) -> bytes:
     x0, y0, x1, y1 = rect
     image = _picture(path, number, lambda page: min(5.0, width / max(1.0, page.get_width() * (x1 - x0))))
     w, h = image.size

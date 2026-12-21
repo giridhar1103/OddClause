@@ -3,6 +3,7 @@
 import io
 import os
 import random
+import shutil
 import time
 
 import pypdfium2 as pdfium
@@ -262,3 +263,33 @@ def test_questions_others_asked_about_a_sample_stay_private(clients, files):
     assert {x["question"] for x in gone} == {"the sample's question"}
     ingest.purge()
     assert [r["question"] for r in db.rows("select question from answers where workspace_id = %s", ws)] == ["the sample's question"]
+
+
+def _whoami(_note):
+    import socket
+    try:
+        socket.create_connection(("127.0.0.1", 5432), timeout=2).close()
+        online = True
+    except OSError:
+        online = False
+    try:
+        open("/root/.bashrc").close()
+        private = True
+    except OSError:
+        private = False
+    return os.getuid(), online, private
+
+
+@pytest.mark.skipif(os.getuid() != 0, reason="dropping to another user needs root")
+def test_the_child_reading_a_file_can_reach_nothing():
+    uid, online, private = sandbox.run(_whoami, seconds=10, memory_mb=400)
+    assert (uid, online, private) == (sandbox.NOBODY, False, False)
+
+
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="needs tesseract")
+def test_scanned_and_real_pages_are_read_in_the_confined_child(tmp_path):
+    doc = pdfium.PdfDocument(make(tmp_path / "a.pdf", 1))
+    doc[0].render(scale=200 / 72).to_pil().convert("RGB").save(tmp_path / "scan.pdf", resolution=200)
+    got = pdf.read(tmp_path / "scan.pdf", thumbs=tmp_path / "small")
+    assert got.ocr_pages == 1 and "sixty" in got.text and (tmp_path / "small" / "1-260.webp").exists()
+    assert pdf.crop(tmp_path / "scan.pdf", 1, [0.1, 0.1, 0.5, 0.3]).startswith(b"\x89PNG")
