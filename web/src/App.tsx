@@ -1,4 +1,4 @@
-import { Activity, Clock, FolderOpen, GitCompareArrows, Library as Lib, MessageSquare, Moon, Search, ShieldCheck, Sun } from "lucide-react";
+import { Activity, Clock, FileText, FolderOpen, GitCompareArrows, Library as Lib, MessageSquare, Moon, Search, ShieldCheck, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { AreaPanel } from "./Area";
 import { Ask } from "./Ask";
@@ -11,9 +11,9 @@ import { Provider, useStore } from "./store";
 import { Viewers } from "./Viewer";
 
 const VIEWS = [
-  { key: "investigate", name: "Investigate", icon: GitCompareArrows }, { key: "ask", name: "Ask", icon: MessageSquare },
-  { key: "verify", name: "Fact check", icon: ShieldCheck }, { key: "timeline", name: "Timeline", icon: Clock }, { key: "library", name: "Documents", icon: Lib },
-  { key: "pipeline", name: "Pipeline", icon: Activity },
+  { key: "investigate", name: "Investigate", icon: GitCompareArrows, group: "Review" }, { key: "ask", name: "Ask", icon: MessageSquare, group: "Review" },
+  { key: "verify", name: "Fact check", icon: ShieldCheck, group: "Review" }, { key: "timeline", name: "Timeline", icon: Clock, group: "This set" },
+  { key: "library", name: "Documents", icon: Lib, group: "This set" }, { key: "pipeline", name: "Pipeline", icon: Activity, group: "This set" },
 ];
 
 export function SpaceApp({ id, view, item }: { id: string; view: string; item: string }) {
@@ -68,9 +68,17 @@ function Layout() {
         <div className="switch phone-only" role="group" aria-label="View"><button aria-pressed={!s.mobilePages} onClick={() => s.setMobilePages(false)}>Panel</button><button aria-pressed={s.mobilePages} onClick={() => s.setMobilePages(true)}>Pages</button></div>
       </header>
       <nav className="rail" aria-label="Workspaces">
-        {VIEWS.filter((v) => many || !["timeline"].includes(v.key)).map((v) => (
-          <button key={v.key} aria-current={view === v.key && !s.task} onClick={() => { s.setTask(null); s.go(v.key); }}><v.icon size={18} /><span>{v.name}</span>{v.key === "investigate" && openCount > 0 && <b>{openCount}</b>}</button>
+        {["Review", "This set"].map((g) => (
+          <div key={g} className="rail-group" role="group" aria-label={g}>
+            <h4>{g}</h4>
+            {VIEWS.filter((v) => v.group === g && (many || v.key !== "timeline")).map((v) => (
+              <button key={v.key} aria-current={view === v.key && !s.task} title={v.name} onClick={() => { s.setTask(null); s.go(v.key); }}>
+                <v.icon size={17} /><span>{v.name}</span>{v.key === "investigate" && openCount > 0 && <b aria-label={`${openCount} open`}>{openCount}</b>}
+              </button>
+            ))}
+          </div>
         ))}
+        <a className="rail-foot" href={`./api/workspaces/${s.space.id}/report.html`} target="_blank" rel="noreferrer" title="Open the report, ready to print"><FileText size={16} /><span>Report</span></a>
       </nav>
       <aside className="panel">
         {s.task ? s.task.kind === "region" ? <AreaPanel task={s.task} /> : <TaskPanel task={s.task} /> : view === "ask" ? <Ask /> : view === "verify" ? <Verify /> : view === "timeline" ? <Timeline /> : view === "library" ? <Library /> : view === "pipeline" ? <RunReport /> : <Investigate />}

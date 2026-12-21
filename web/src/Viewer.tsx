@@ -5,6 +5,7 @@ import {
 import { Fragment, memo, type PointerEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, type Block, type BlockType, type DocDetail, type PageData, type Quote, type Rect, type Word } from "./api";
 import { type Lit, type Pane, type Selection, setHover, type Use, useStore } from "./store";
+import { Pick } from "./Pick";
 
 const details = new Map<string, Promise<DocDetail>>();
 export function useDoc(id: string | undefined, version = ""): DocDetail | null {
@@ -150,6 +151,7 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
 
   return (
     <section className="pane" data-draw={draw} onPointerEnter={onEnter} aria-label={meta?.title ?? "Document"}>
+      <div className="pane-bar">
       <div className="pane-tabs">
         {index === 0 ? (
           <div className="doc-tabs" role="tablist">
@@ -165,9 +167,8 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
             ))}
           </div>
         ) : (
-          <select value={pane.doc} onChange={(e) => s.openDoc(e.target.value, undefined, 1)} aria-label="Document on the right">
-            {s.space.documents.filter((d) => d.status === "ready").map((d) => <option key={d.id} value={d.id}>{d.filename}</option>)}
-          </select>
+          <Pick className="doc-pick" label="Right" value={pane.doc} onChange={(v) => s.openDoc(v, undefined, 1)}
+            choices={s.space.documents.filter((d) => d.status === "ready").map((d) => ({ value: d.id, label: d.filename.replace(/\.pdf$/i, "") }))} />
         )}
         {index === 1 && (
           <>
@@ -196,6 +197,7 @@ function DocPane({ pane, index, scroller, onScroll, onEnter }: {
           <button className="icon wide-only" onClick={() => s.split(s.space.documents.find((d) => d.id !== pane.doc && d.status === "ready")?.id ?? pane.doc)}
             title="Open a second document" aria-label="Open a second document"><Columns2 size={16} /></button>
         )}
+      </div>
       </div>
       {finding && (
         <Finder doc={pane.doc} hits={hits} hit={hit} onHits={(h) => { setHits(h); setHit(0); }} onHit={setHit}
