@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import bisect
 import difflib
 import re
+from collections import Counter
 
 from . import db, values
 
@@ -48,14 +50,89 @@ def word_changes(a: str, b: str, limit: int = 40) -> list[dict]:
 
     x, y = split(a), split(b)
     out = []
-    sm = difflib.SequenceMatcher(None, [w[0] for w in x], [w[0] for w in y], autojunk=False)
-    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+    for tag, i1, i2, j1, j2 in opcodes([w[0] for w in x], [w[0] for w in y]):
         if tag == "equal" or not any(w[0] for w in x[i1:i2] + y[j1:j2]):
             continue
         out.append({"a": _span(x, i1, i2, a), "b": _span(y, j1, j2, b)})
         if len(out) >= limit:
             break
     return out
+
+
+# How many word pairs one pass of an exact comparison may look at. Real contracts of a dozen pages need under half a
+# million; a file of one word repeated needs billions, and the comparison holds the interpreter the whole time.
+WORK = 8_000_000
+
+
+def opcodes(xs: list[str], ys: list[str]) -> list[tuple[str, int, int, int, int]]:
+    """Like difflib's opcodes, with bounded work. Long or repetitive texts are first lined up on words that each
+    side uses once, and only the gaps between those are compared word by word."""
+    if _work(xs, ys) <= WORK:
+        return difflib.SequenceMatcher(None, xs, ys, autojunk=False).get_opcodes()
+    n, m = len(xs), len(ys)
+    p = 0
+    while p < min(n, m) and xs[p] == ys[p]:
+        p += 1
+    s = 0
+    while s < min(n, m) - p and xs[n - 1 - s] == ys[m - 1 - s]:
+        s += 1
+    ops = [("equal", 0, p, 0, p)] + _gap(xs, ys, p, n - s, p, m - s, 0) + [("equal", n - s, n, m - s, m)]
+    merged: list[list] = []
+    for tag, i1, i2, j1, j2 in ops:
+        if i1 == i2 and j1 == j2:
+            continue
+        tag = "equal" if tag == "equal" else "replace"
+        if merged and merged[-1][0] == tag:
+            merged[-1][2], merged[-1][4] = i2, j2
+        else:
+            merged.append([tag, i1, i2, j1, j2])
+    return [(("delete" if j1 == j2 else "insert" if i1 == i2 else t), i1, i2, j1, j2) if t != "equal" else (t, i1, i2, j1, j2)
+            for t, i1, i2, j1, j2 in merged]
+
+
+def _work(xs: list[str], ys: list[str]) -> int:
+    cy = Counter(ys)
+    return sum(c * cy[w] for w, c in Counter(xs).items())
+
+
+def _gap(xs, ys, i1: int, i2: int, j1: int, j2: int, depth: int) -> list[tuple]:
+    if i1 == i2 or j1 == j2:
+        return [("replace", i1, i2, j1, j2)]
+    a, b = xs[i1:i2], ys[j1:j2]
+    if _work(a, b) <= WORK:
+        return [(t, i1 + p, i1 + q, j1 + r, j1 + u) for t, p, q, r, u in
+                difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()]
+    ca, cb = Counter(a), Counter(b)
+    at = {w: j for j, w in enumerate(b) if cb[w] == 1}
+    anchors = _rising([(i, at[w]) for i, w in enumerate(a) if ca[w] == 1 and w in at])
+    if not anchors or depth > 40:
+        return [("replace", i1, i2, j1, j2)]
+    out, pi, pj = [], 0, 0
+    for i, j in anchors:
+        out += _gap(xs, ys, i1 + pi, i1 + i, j1 + pj, j1 + j, depth + 1)
+        out.append(("equal", i1 + i, i1 + i + 1, j1 + j, j1 + j + 1))
+        pi, pj = i + 1, j + 1
+    return out + _gap(xs, ys, i1 + pi, i2, j1 + pj, j2, depth + 1)
+
+
+def _rising(pairs: list[tuple[int, int]]) -> list[tuple[int, int]]:
+    """The longest run of pairs whose second item keeps rising (the first already does)."""
+    tails: list[int] = []
+    ends: list[int] = []
+    back = [-1] * len(pairs)
+    for k, (_, j) in enumerate(pairs):
+        n = bisect.bisect_left(tails, j)
+        if n == len(tails):
+            tails.append(j)
+            ends.append(k)
+        else:
+            tails[n], ends[n] = j, k
+        back[k] = ends[n - 1] if n else -1
+    out, k = [], ends[-1] if ends else -1
+    while k >= 0:
+        out.append(pairs[k])
+        k = back[k]
+    return out[::-1]
 
 
 def _span(words, i: int, j: int, text: str) -> dict:
