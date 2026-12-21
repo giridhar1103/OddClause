@@ -1,4 +1,4 @@
-.land { max-width: 1240px; } .land > section { margin-top: 104px; } .land > .hero { margin-top: 28px; }
+.land { max-width: 1240px; } .land > section { margin-top: 104px; scroll-margin-top: 80px; } .land > .night { scroll-margin-top: 64px; } .land > .hero { margin-top: 28px; }
 .sec { max-width: 760px; margin-bottom: 36px; } .sec h2, .closing h2 { font-size: clamp(2rem, 3.6vw, 2.875rem); line-height: 1.06; letter-spacing: -0.042em; font-weight: 620; margin: 0; text-wrap: balance; } .sec p { margin-top: 14px; font-size: 1.125rem; line-height: 1.55; color: var(--body); max-width: 60ch; }
 .hero { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: clamp(28px, 4vw, 64px); align-items: center; }
 .hero h1 { font-size: clamp(2.6rem, 4.6vw, 4.25rem); line-height: 1.02; letter-spacing: -0.05em; font-weight: 640; text-wrap: balance; }

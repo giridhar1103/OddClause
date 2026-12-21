@@ -1,7 +1,7 @@
 :where(:root[data-theme="dark"]) mark:not([data-mark]) { color: oklch(0.2 0.014 265); }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-body { margin: 0; background: var(--desk); color: var(--ink); font: 400 16px/1.55 var(--ui); letter-spacing: -0.011em; font-feature-settings: "cv11", "ss01"; }
+body { overflow-x: clip; margin: 0; background: var(--desk); color: var(--ink); font: 400 16px/1.55 var(--ui); letter-spacing: -0.011em; font-feature-settings: "cv11", "ss01"; }
 h1, h2, h3, h4 { font-weight: 620; letter-spacing: -0.022em; text-wrap: balance; }
 h1, h2, h3, p, ul, ol, dl, dd, figure, blockquote { margin: 0; }
 p { text-wrap: pretty; }
@@ -36,7 +36,9 @@ small, .small { font-size: 0.875rem; color: var(--soft); }
 code, .code { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0; }
 .button.big { min-height: 50px; padding: 0 22px; font-size: 1.0625rem; border-radius: var(--r-3); }
 
-.top { display: flex; align-items: center; gap: 28px; max-width: 1240px; margin: 0 auto; padding: 14px 24px; min-height: 68px; }
+.top { display: flex; align-items: center; gap: 28px; max-width: 1240px; margin: 0 auto; padding: 12px 24px; min-height: 64px; position: sticky; top: 0; z-index: 30; }
+.top::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: color-mix(in oklch, var(--desk) 80%, transparent);
+  backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5); border-bottom: 1px solid color-mix(in oklch, var(--line) 75%, transparent); }
 .top nav { display: flex; gap: 4px; font-size: 0.9375rem; margin-right: auto; color: var(--body); margin-left: 8px; }
 .top nav a, .top nav .link { text-decoration: none; padding: 7px 11px; border-radius: var(--r-2); font-weight: 480; transition: background var(--fast), color var(--fast); }
 .top nav a:hover, .top nav .link:hover { background: var(--hover); color: var(--ink); }
@@ -105,6 +107,7 @@ summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
   .logo { gap: 7px; font-size: 1.0625rem; } .logo svg { width: 22px; height: 22px; }
   .bar-row { grid-template-columns: 7.5em 1fr 2.8em; }
 }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.28s; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
