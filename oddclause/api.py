@@ -23,7 +23,7 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import conflicts, db, ingest, layout, llm, mcp_server, models, pdf, probe, report, runs, workspace
+from . import conflicts, db, ingest, layout, llm, mcp_server, models, pdf, probe, report, runs, sandbox, workspace
 from .answer import Answerer
 from .config import settings
 from .pdf import PdfError
@@ -40,6 +40,7 @@ async def lifespan(_: FastAPI):
     if settings.public_url.startswith("https") and (settings.secret == "dev-only" or len(settings.secret) < 32):
         # Sessions, visitor counts and assistant links are all signed with this. A known value lets anyone forge them.
         raise RuntimeError("ODDCLAUSE_SECRET must be set to a long random value on a public server")
+    sandbox.no_core_dumps()
     db.init()
     await asyncio.to_thread(lambda: (models.embedder(), models.reranker()))
     ingest.start()

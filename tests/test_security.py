@@ -147,7 +147,11 @@ def test_a_job_that_keeps_stopping_the_service_is_given_up(clients, files, monke
     wait(mine, ws)
     db.run("insert into jobs (kind, workspace_id, document_id, attempts) values ('ingest', %s, %s, %s)", ws, doc, ingest.ATTEMPTS)
     monkeypatch.setitem(ingest._RUN, "ingest", lambda job: pytest.fail("ran a job that keeps crashing the service"))
-    assert ingest.run_next("read")
+    ingest.run_next("read")   # the app's own workers may take it first; either way it must not run
+    for _ in range(50):
+        if db.row("select status from jobs where document_id = %s order by id desc limit 1", doc)["status"] == "failed":
+            break
+        time.sleep(0.1)
     assert db.row("select status from jobs where document_id = %s order by id desc limit 1", doc)["status"] == "failed"
     assert db.row("select status from documents where id = %s", doc)["status"] == "failed"
 
@@ -293,3 +297,17 @@ def test_scanned_and_real_pages_are_read_in_the_confined_child(tmp_path):
     got = pdf.read(tmp_path / "scan.pdf", thumbs=tmp_path / "small")
     assert got.ocr_pages == 1 and "sixty" in got.text and (tmp_path / "small" / "1-260.webp").exists()
     assert pdf.crop(tmp_path / "scan.pdf", 1, [0.1, 0.1, 0.5, 0.3]).startswith(b"\x89PNG")
+
+
+def test_a_public_server_will_not_start_with_the_default_secret(setting):
+    from fastapi.testclient import TestClient
+
+    from oddclause import api
+    setting("public_url", "https://example.com/oddclause")
+    setting("secret", "dev-only")
+    with pytest.raises(RuntimeError, match="ODDCLAUSE_SECRET"), TestClient(api.app):
+        pass
+
+
+def test_settings_never_show_the_database_password():
+    assert "secret=" not in repr(settings) and "db=" not in repr(settings)
