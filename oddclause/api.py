@@ -5,14 +5,16 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
 import queue
 import re
 import secrets
 import threading
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
@@ -21,9 +23,10 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from . import conflicts, db, ingest, layout, llm, mcp_server, models, probe, report, runs, workspace
+from . import conflicts, db, ingest, layout, llm, mcp_server, models, pdf, probe, report, runs, workspace
 from .answer import Answerer
 from .config import settings
+from .pdf import PdfError
 
 log = logging.getLogger(__name__)
 COOKIE = "oddclause"
@@ -34,6 +37,9 @@ RESULTS = ROOT / "evals" / "results"     # published runs, kept in the repositor
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if settings.public_url.startswith("https") and (settings.secret == "dev-only" or len(settings.secret) < 32):
+        # Sessions, visitor counts and assistant links are all signed with this. A known value lets anyone forge them.
+        raise RuntimeError("ODDCLAUSE_SECRET must be set to a long random value on a public server")
     db.init()
     await asyncio.to_thread(lambda: (models.embedder(), models.reranker()))
     ingest.start()
@@ -52,14 +58,37 @@ app = FastAPI(title="OddClause", lifespan=lifespan, docs_url=None, redoc_url=Non
 app.add_middleware(GZipMiddleware, minimum_size=900, compresslevel=5)
 
 
+SAFE = {"GET", "HEAD", "OPTIONS"}
+ORIGIN = "{0.scheme}://{0.netloc}".format(urlsplit(settings.public_url))
+
+
+def foreign(request: Request) -> bool:
+    """A change sent by a page on another site, or on another app of this one. Browsers say where a request comes from;
+    the page's own requests are same-origin. Clients that are not browsers send neither header and carry no visitor's
+    cookie, so they gain nothing from being let through."""
+    where = request.headers.get("sec-fetch-site")
+    if where:
+        return where not in ("same-origin", "none")
+    origin = request.headers.get("origin")
+    return bool(origin) and origin != ORIGIN
+
+
 @app.middleware("http")
 async def headers(request: Request, call_next):
-    r = await call_next(request)
+    if request.method not in SAFE and request.url.path.startswith("/api/") and foreign(request):
+        r = Response('{"detail":"Requests from other sites are not accepted."}', 403, media_type="application/json")
+    else:
+        r = await call_next(request)
     r.headers.setdefault("X-Content-Type-Options", "nosniff")
     r.headers.setdefault("Referrer-Policy", "no-referrer")
     r.headers.setdefault(
-        "Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; "
-        "style-src 'self' 'unsafe-inline'; font-src 'self'; frame-ancestors 'none'")
+        "Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; "
+        "font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+    r.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    r.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+    r.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
+    if settings.public_url.startswith("https"):
+        r.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     if request.url.path.startswith("/api/"):
         r.headers.setdefault("Cache-Control", "private, no-store")
     return r
@@ -84,8 +113,39 @@ def session(request: Request, response: Response) -> str:
 
 def visitor(request: Request) -> str:
     """The address used for daily limits, hashed. nginx sets X-Client-IP itself."""
-    ip = request.headers.get("x-client-ip") or (request.client.host if request.client else "?")
-    return _hash("ip:" + ip)
+    return _hash("ip:" + network(request.headers.get("x-client-ip") or (request.client.host if request.client else "?")))
+
+
+def network(ip: str) -> str:
+    """One visitor's address. An IPv6 connection is given a whole /64 to choose from, so it counts as one."""
+    try:
+        addr = ipaddress.ip_address(ip.strip())
+    except ValueError:
+        return ip
+    if addr.version == 6 and addr.ipv4_mapped:
+        return str(addr.ipv4_mapped)
+    return str(ipaddress.ip_network(f"{addr}/64", strict=False)) if addr.version == 6 else str(addr)
+
+
+# Work that takes a core for a while. One visitor gets two at a time, so a burst of requests from one place can't
+# fill every worker thread and stall everyone else.
+_busy: dict[str, int] = {}
+_busy_lock = threading.Lock()
+
+
+@contextmanager
+def heavy(who: str, most: int = 2):
+    with _busy_lock:
+        if _busy.get(who, 0) >= most:
+            raise HTTPException(429, "Still working on your previous request. Please try again in a moment.")
+        _busy[who] = _busy.get(who, 0) + 1
+    try:
+        yield
+    finally:
+        with _busy_lock:
+            _busy[who] -= 1
+            if not _busy[who]:
+                del _busy[who]
 
 
 GONE = f"This is not available. Uploads are deleted after {settings.retention_hours} hours."
@@ -178,10 +238,18 @@ class Named(BaseModel):
     name: str = Field(min_length=1, max_length=90)
 
 
-@app.post("/api/workspaces", status_code=201)
-def create(body: Named, owner: str = Depends(session)):
+def new_set(owner: str, who: str) -> None:
+    """Sets are free to make, but each copy of a sample duplicates all of its rows. A fresh cookie is free too, so the
+    daily count is kept by address."""
     if db.row("select count(*) as n from workspaces where owner = %s", owner)["n"] >= 20:
         raise HTTPException(409, "You have 20 sets open. Delete one to start another.")
+    if not db.spend(who, "set", settings.visitor_sets, settings.site_sets):
+        raise HTTPException(429, "You have started today's number of new sets. Please come back tomorrow.")
+
+
+@app.post("/api/workspaces", status_code=201)
+def create(body: Named, owner: str = Depends(session), who: str = Depends(visitor)):
+    new_set(owner, who)
     return db.row("insert into workspaces (owner, name, expires_at) values (%s, %s, now() + make_interval(hours => %s)) "
                   "returning id", owner, " ".join(body.name.split()), settings.retention_hours)
 
@@ -234,7 +302,8 @@ def rename(body: Named, w: dict = Depends(editable)):
 
 
 @app.post("/api/workspaces/{ws_id}/copy", status_code=201)
-def copy(w: dict = Depends(opened), owner: str = Depends(session)):
+def copy(w: dict = Depends(opened), owner: str = Depends(session), who: str = Depends(visitor)):
+    new_set(owner, who)
     return {"id": workspace.copy(w["id"], owner, settings.retention_hours)}
 
 
@@ -310,12 +379,20 @@ def page_of(d: dict, number: int) -> dict | None:
 
 
 @app.get("/api/documents/{doc_id}/pages/{number}/image.webp")
-def page_image(number: int, w: int = 1100, d: dict = Depends(document)):
+def page_image(number: int, w: int = 1100, d: dict = Depends(document), who: str = Depends(visitor)):
     if not 1 <= number <= d["page_count"]:
         raise HTTPException(404, "No such page.")
     width = next((x for x in (260, 800, 1100, 1600, 2400) if x >= w), 2400)
-    return Response(ingest.picture_of(d["id"], number, width), media_type="image/webp",
-                    headers={"Cache-Control": "private, max-age=86400, immutable"})
+    try:
+        if ingest.drawn(d["id"], number, width):
+            data = ingest.picture_of(d["id"], number, width)
+        else:
+            # Drawing is two at a time for the whole server; this only keeps one visitor from queueing dozens.
+            with heavy(who, 8):
+                data = ingest.picture_of(d["id"], number, width)
+    except PdfError as e:
+        raise HTTPException(422, str(e)) from e
+    return Response(data, media_type="image/webp", headers={"Cache-Control": "private, max-age=86400, immutable"})
 
 
 @app.get("/api/documents/{doc_id}/find")
@@ -324,8 +401,10 @@ def find(q: str, d: dict = Depends(document)):
 
 
 @app.get("/api/documents/{doc_id}/compare/{other_id}")
-def compare(doc_id: UUID, other_id: UUID, owner: str = Depends(session)):
-    return workspace.compare(document(doc_id, owner), document(other_id, owner))
+def compare(doc_id: UUID, other_id: UUID, owner: str = Depends(session), who: str = Depends(visitor)):
+    a, b = document(doc_id, owner), document(other_id, owner)
+    with heavy(who):
+        return workspace.compare(a, b)
 
 
 @app.post("/api/documents/{doc_id}/delete", status_code=204)
@@ -358,6 +437,11 @@ class Region(BaseModel):
 
 @app.post("/api/documents/{doc_id}/region")
 def region(body: Region, d: dict = Depends(document), who: str = Depends(visitor)):
+    with heavy(who):
+        return _region(body, d, who)
+
+
+def _region(body: Region, d: dict, who: str):
     x0, y0, x1, y1 = (min(1.0, max(0.0, v)) for v in body.rect)
     rect = [min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)]
     page = page_of(d, body.page)
@@ -382,6 +466,9 @@ def region(body: Region, d: dict = Depends(document), who: str = Depends(visitor
             raise HTTPException(422, "There is no table in this area.")
         return Response(probe.spreadsheet(rows), headers={"Content-Disposition": 'attachment; filename="table.xlsx"'},
                         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    if not pdf.words_in(page["lines"], rect) and not db.spend(who, "ocr", settings.visitor_ocr, settings.site_ocr):
+        # A box with no text layer is read from its picture, which keeps a core busy for up to 40 seconds.
+        raise HTTPException(429, "You have read today's number of scanned areas. Please come back tomorrow.")
     text, span, from_picture = probe.region_text(d, path, page, rect)
     rows = layout.texts(table["grid"]) if table else None
     out = {"text": text, "span": span, "from_picture": from_picture, "rect": rect, "blocks": [b["type"] for b in picked], "rows": rows,
@@ -404,8 +491,8 @@ def region(body: Region, d: dict = Depends(document), who: str = Depends(visitor
 # -- findings -------------------------------------------------------------------------------------
 
 @app.get("/api/findings/{finding_id}")
-def show_finding(f: dict = Depends(finding)):
-    return {**f, **workspace.finding_detail(f)}
+def show_finding(f: dict = Depends(finding), owner: str = Depends(session)):
+    return {**f, **workspace.finding_detail(f, owner)}
 
 
 class Review(BaseModel):
@@ -415,11 +502,11 @@ class Review(BaseModel):
 
 
 @app.post("/api/findings/{finding_id}/review")
-def review(body: Review, f: dict = Depends(finding)):
+def review(body: Review, f: dict = Depends(finding), owner: str = Depends(session)):
     if not f["mine"]:
         raise HTTPException(403, "This is a shared sample. Make your own copy to review its findings.")
     workspace.review(f, body.action, body.note.strip(), body.assignee.strip())
-    return show_finding(workspace.findings(f["workspace_id"], f["id"])[0])
+    return show_finding(workspace.findings(f["workspace_id"], f["id"])[0], owner)
 
 
 @app.post("/api/workspaces/{ws_id}/undo")
@@ -442,8 +529,8 @@ class Without(BaseModel):
 
 
 @app.post("/api/workspaces/{ws_id}/without")
-def without(body: Without, w: dict = Depends(opened)):
-    return conflicts.without(w["id"], {str(d) for d in body.exclude})
+def without(body: Without, w: dict = Depends(opened), owner: str = Depends(session)):
+    return conflicts.without(w["id"], {str(d) for d in body.exclude}, owner)
 
 
 @app.get("/api/workspaces/{ws_id}/history")

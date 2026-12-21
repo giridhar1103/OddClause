@@ -20,7 +20,7 @@ from psycopg.types.json import Jsonb
 from . import claims, conflicts, db, llm, models, runs, terms
 from .chunking import clause, contextual
 from .config import settings
-from .pdf import PdfError, parse, render
+from .pdf import PdfError, read, render
 from .tracing import step
 
 log = logging.getLogger(__name__)
@@ -32,6 +32,10 @@ ATTEMPTS = 4
 
 def file_of(document_id) -> Path:
     return settings.data / "uploads" / f"{document_id}.pdf"
+
+
+def drawn(document_id, page: int, width: int) -> bool:
+    return (settings.data / "pages" / str(document_id) / f"{page}-{width}.webp").exists()
 
 
 def picture_of(document_id, page: int, width: int) -> bytes:
@@ -104,8 +108,9 @@ def process(doc: dict) -> None:
 
     with step("ingest", "CHAIN") as info:
         stage("Reading the pages", 0.05)
-        parsed = parse(file_of(doc_id), lambda i, n: i % 5 == 0 and
-                       stage(f"Reading page {i} of {n}", 0.05 + 0.25 * i / n))
+        # In a child process: a file that crashes or hangs the PDF reader fails alone.
+        parsed = read(file_of(doc_id), lambda i, n: i % 5 == 0 and stage(f"Reading page {i} of {n}", 0.05 + 0.25 * i / n),
+                      thumbs=settings.data / "pages" / str(doc_id))
         lap("read")
         stage("Splitting into clauses", 0.32)
         title = _guess_title(parsed.text, doc["filename"])
@@ -240,6 +245,13 @@ def run_next(lane: str) -> bool:
                  "for update skip locked limit 1) returning *", KINDS[lane])
     if not job:
         return False
+    if job["attempts"] > ATTEMPTS:
+        # Taken this many times without an outcome: the service stopped while running it, again and again. Running it
+        # once more would most likely stop it once more.
+        log.warning("%s job %s given up after %s starts", job["kind"], job["id"], job["attempts"] - 1)
+        db.run("update jobs set status = 'failed', error = 'stopped the service' where id = %s", job["id"])
+        _give_up(job)
+        return True
     try:
         _RUN[job["kind"]](job)
         db.run("update jobs set status = 'done' where id = %s", job["id"])
@@ -247,20 +259,22 @@ def run_next(lane: str) -> bool:
         why = str(e)[:200] if isinstance(e, llm.LLMError) else type(e).__name__
         log.warning("%s job %s failed (%s of %s): %s", job["kind"], job["id"], job["attempts"], ATTEMPTS, why,
                     exc_info=not isinstance(e, llm.LLMError))
-        if job["attempts"] < ATTEMPTS and isinstance(e, (llm.LLMError, psycopg.OperationalError)):
+        if job["attempts"] < ATTEMPTS and isinstance(e, (llm.LLMError, psycopg.OperationalError)) \
+                and not isinstance(e, llm.OverBudget):
             db.run("update jobs set status = 'queued', error = %s, run_after = now() + make_interval(secs => %s) "
                    "where id = %s", why, 8 * 3 ** job["attempts"], job["id"])
             if job["kind"] == "analyse":
                 db.run("update workspaces set analysis_note = 'The model did not answer. Trying again shortly' where id = %s", job["workspace_id"])
             return True
         db.run("update jobs set status = 'failed', error = %s where id = %s", why, job["id"])
-        _give_up(job)
+        _give_up(job, "Stopped because today's model budget is used up. It resets at midnight UTC."
+                 if isinstance(e, llm.OverBudget) else "The comparison could not be finished.")
     finally:
         _give_back()
     return True
 
 
-def _give_up(job: dict) -> None:
+def _give_up(job: dict, why: str = "The comparison could not be finished.") -> None:
     doc, ws = job["document_id"], job["workspace_id"]
     if job["kind"] == "ingest":
         db.run("update documents set status = 'failed', error = 'Something went wrong while reading this file. "
@@ -268,8 +282,7 @@ def _give_up(job: dict) -> None:
     elif job["kind"] == "terms":
         db.run("update documents set terms_status = 'failed' where id = %s", doc)
     else:
-        db.run("update workspaces set analysis = 'failed', analysis_note = 'The comparison could not be finished.' "
-               "where id = %s", ws)
+        db.run("update workspaces set analysis = 'failed', analysis_note = %s where id = %s", why, ws)
 
 
 def want_terms(doc: dict) -> None:
@@ -287,6 +300,9 @@ def purge() -> None:
     db.run("delete from workspaces where expires_at < now()")
     for r in files:
         forget(r["id"])
+    # Questions visitors asked about a shared sample are theirs, and are kept no longer than their own files.
+    db.run("delete from answers a using workspaces w where w.id = a.workspace_id and w.is_sample and a.owner <> 'sample' and "
+           "a.created_at < now() - make_interval(hours => %s)", settings.retention_hours)
     db.run("delete from usage where day < current_date - 7")
     db.run("delete from jobs where status in ('done', 'failed') and created_at < now() - interval '3 days'")
 
