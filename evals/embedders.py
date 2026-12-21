@@ -36,7 +36,9 @@ OUT = Path("evals/results/embedders.json")
 SCORES = Path("data/evalcache/embedders")
 BGE_QUERY = "Represent this sentence for searching relevant passages: "
 
-# name: (spec, train an adapter, extra Matryoshka sizes to test)
+# name: (spec, train an adapter, extra Matryoshka sizes to test). An adapter needs the 150 training
+# contracts embedded too, about seven times the test work, so only bge-base, the natural step up from
+# production, gets one. The rest are compared with bge-small before its adapter.
 CANDIDATES: dict[str, tuple[EmbedSpec, bool, tuple[int, ...]]] = {
     "bge-small": (models.BGE_SMALL, True, ()),
     "bge-base": (EmbedSpec("Xenova/bge-base-en-v1.5", "onnx/model_quantized.onnx", 768, "cls",
@@ -44,7 +46,7 @@ CANDIDATES: dict[str, tuple[EmbedSpec, bool, tuple[int, ...]]] = {
     "arctic-m": (EmbedSpec("Snowflake/snowflake-arctic-embed-m-v1.5", "onnx/model_quantized.onnx",
                            768, "cls", BGE_QUERY), True, (256,)),
     "gte-modernbert": (EmbedSpec("Alibaba-NLP/gte-modernbert-base", "onnx/model_int8.onnx", 768,
-                                 "cls"), True, ()),
+                                 "cls"), False, ()),
     "mxbai-large": (EmbedSpec("mixedbread-ai/mxbai-embed-large-v1", "onnx/model_quantized.onnx",
                               1024, "cls", BGE_QUERY), False, (256,)),
     "qwen3-0.6b": (EmbedSpec("onnx-community/Qwen3-Embedding-0.6B-ONNX", "onnx/model_int8.onnx",
@@ -195,27 +197,33 @@ def interval(a: np.ndarray, b: np.ndarray, n: int = 4000) -> tuple[float, float,
     return tuple(round(100 * float(x), 1) for x in (d.mean(), *np.percentile(boot, [2.5, 97.5])))
 
 
-def report() -> None:
-    """Recall@8 per test for the best setup of each model, against production with its adapter."""
+def report() -> dict:
+    """Dense recall@8 per test. Raw models are compared with bge-small before its adapter; models
+    with an adapter, with production (bge-small and its adapter). Intervals are paired bootstraps."""
     data = json.loads(OUT.read_text())
     base = np.load(SCORES / "bge-small.npz")
-    lines = []
+    table = {}
     for m in data["models"]:
         s = np.load(SCORES / f"{m['name']}.npz")
-        cells = []
+        row = {}
         for test in TESTS:
-            for stage in ("after", "before"):
-                key = f"{test}|{stage}|dense"
-                if key in s:
-                    break
-            r8 = 100 * s[key][:, 2].mean()
-            d, lo, hi = interval(base[f"{test}|after|dense"][:, 2], s[key][:, 2])
-            cells.append(f"{r8:5.1f} ({d:+.1f}, {lo:+.1f} to {hi:+.1f})")
+            raw = s[f"{test}|before|dense"][:, 2]
+            cell = {"raw": round(100 * float(raw.mean()), 1),
+                    "raw_vs_bge_small_raw": interval(base[f"{test}|before|dense"][:, 2], raw)}
+            if f"{test}|after|dense" in s:
+                tuned = s[f"{test}|after|dense"][:, 2]
+                cell["adapted"] = round(100 * float(tuned.mean()), 1)
+                cell["adapted_vs_production"] = interval(base[f"{test}|after|dense"][:, 2], tuned)
+            row[test] = cell
+        table[m["name"]] = {"tests": row, "probe": m.get("probe")}
         p = m.get("probe") or {}
-        lines.append(f"{m['name']:18s} " + " | ".join(cells)
-                     + f" | {p.get('seconds_per_1000_passages', '?')} s/1k  {p.get('peak_rss_mb', '?')} MB")
-    print("dense recall@8 (difference from production, 95% interval)")
-    print("\n".join(lines))
+        print(f"{m['name']:18s}", " | ".join(
+            f"{c['raw']:5.1f}" + (f" ({c['adapted']:5.1f})" if "adapted" in c else "         ")
+            for c in row.values()),
+            f"| {p.get('seconds_per_1000_passages', '?')} s/1k {p.get('query_ms_p50', '?')} ms {p.get('peak_rss_mb', '?')} MB")
+    data["report"] = table
+    OUT.write_text(json.dumps(data, indent=1))
+    return table
 
 
 def main() -> None:
