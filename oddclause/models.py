@@ -45,19 +45,24 @@ VECTOR_WEIGHT = 3.0
 FIRST_STAGE_WEIGHT = 2.0
 
 
+def fetch(repo: str, file: str) -> str:
+    """A file from a Hugging Face repo, or from a local folder holding an exported model."""
+    local = Path(repo) / file
+    return str(local) if Path(repo).is_dir() else hf_hub_download(repo, file)
+
+
 class _Onnx:
     def __init__(self, repo: str, file: str, max_tokens: int):
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = settings.threads
         opts.enable_cpu_mem_arena = False
-        self.session = ort.InferenceSession(
-            hf_hub_download(repo, file), opts, providers=["CPUExecutionProvider"])
+        self.session = ort.InferenceSession(fetch(repo, file), opts, providers=["CPUExecutionProvider"])
         self.inputs = [i.name for i in self.session.get_inputs()]
         self.output = self.session.get_outputs()[0].name
         # Decoder exports take a key/value cache; an empty one means a single plain forward pass.
         self.past = {i.name: i.shape[1:] for i in self.session.get_inputs()
                      if i.name.startswith("past_key_values")}
-        self.tok = Tokenizer.from_file(hf_hub_download(repo, "tokenizer.json"))
+        self.tok = Tokenizer.from_file(fetch(repo, "tokenizer.json"))
         self.tok.enable_truncation(max_tokens)
         self.tok.enable_padding()
         self.lock = threading.Lock()
@@ -141,7 +146,7 @@ class Reranker(_Onnx):
         super().__init__(repo, file, 512)
 
         def part(name: str) -> dict[str, np.ndarray]:
-            return load_file(hf_hub_download(repo, f"{name}/model.safetensors"))
+            return load_file(fetch(repo, f"{name}/model.safetensors"))
 
         self.dense = part("2_Dense")["linear.weight"].T
         norm, out = part("3_LayerNorm"), part("4_Dense")
