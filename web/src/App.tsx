@@ -19,7 +19,7 @@ const VIEWS = [
 export function SpaceApp({ id, view, item }: { id: string; view: string; item: string }) {
   return (
     <Provider id={id} view={view} item={item}>
-      {(space, error) => space ? <Layout /> : <main className="notice">{error ? <><h1>This set can't be opened</h1><p>{error}</p><a className="button" href="#/">Back to the start</a></> : null}</main>}
+      {(space, error) => space ? <Layout /> : <main className="notice">{error ? <><h1>This set can't be opened</h1><p>{error}</p><a className="button" href="#/">Back to the start</a></> : <p className="opening" aria-live="polite"><i aria-hidden />Opening the set</p>}</main>}
     </Provider>
   );
 }
