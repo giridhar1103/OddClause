@@ -36,6 +36,10 @@ class LLMError(Exception):
     pass
 
 
+class OverBudget(LLMError):
+    """Today's model budget is spent. Trying again later today won't help."""
+
+
 @dataclass
 class Reply:
     data: dict
@@ -155,6 +159,8 @@ def _parse(text: str, schema: dict) -> dict:
 
 
 def ask(role: str, system: str, prompt: str, schema: dict) -> Reply:
+    if runs.over_budget():
+        raise OverBudget("today's model budget is used up")
     last: Exception | None = None
     plain = prompt
     for p in _chain(role):

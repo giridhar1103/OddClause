@@ -118,12 +118,16 @@ def statements(text: str, passages: list, cells: list[dict]) -> list[dict]:
     return sorted(out, key=lambda s: s["start"])
 
 
+MAX_STATEMENTS = 1500
+
+
 def extract(doc: dict) -> int:
     """Store a document's statements. Runs on the CPU in well under a second."""
     t0 = time.perf_counter()
     text, passages = doc["text"], load(doc["id"])
     cells = db.rows("select * from cells where document_id = %s order by table_no, row_no, col_no", doc["id"])
-    found = statements(text, passages, cells)
+    # Real contracts give a few hundred. Each statement can reach the model, so a file can't bring thousands.
+    found = statements(text, passages, cells)[:MAX_STATEMENTS]
     vecs = models.embedder().passages([f"{s['heading']}. {s['text']}" for s in found])
     pages = db.rows("select number, start_char from pages where document_id = %s order by number", doc["id"])
     with db.pool().connection() as conn, conn.transaction(), conn.cursor() as cur:

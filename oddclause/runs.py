@@ -32,6 +32,19 @@ def spent(tokens: int) -> None:
                "usage.count + excluded.count", who, tokens)
 
 
+def over_budget() -> str:
+    """Why no further model call may start now: "site" or "visitor", or "" when one may. Limits are checked before
+    an analysis or a question begins; this stops one that would run far past them, such as a huge upload."""
+    who = visitor.get()
+    have = {r["visitor"]: r["count"] for r in db.rows("select visitor, count from usage where day = current_date and kind = 'tokens' "
+                                                     "and visitor = any(%s)", ["site", who])}
+    if have.get("site", 0) >= settings.site_tokens * 1.1:
+        return "site"
+    if who and have.get(who, 0) >= settings.visitor_tokens * 1.5:
+        return "visitor"
+    return ""
+
+
 def summary(workspace_id) -> dict:
     """The latest pass of every stage, added up over documents."""
     rows = db.rows("select stage, sum(ms)::int as ms, sum(n)::int as n, sum(kept)::int as kept, sum(tokens_in)::int as tokens_in, "
