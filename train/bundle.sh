@@ -14,6 +14,6 @@ cp evals/nli.py evals/train_nli.py "$tmp/evals/"
 touch "$tmp/evals/__init__.py"
 cp data/train/*.json data/train/*.jsonl "$tmp/data/train/"
 cp "$PAIRS" "$tmp/data/bench/pairs.jsonl"
-(cd "$tmp" && zip -qr - .) > data/colab_bundle.zip
+python3 -c "import shutil, sys; shutil.make_archive('data/colab_bundle', 'zip', sys.argv[1])" "$tmp"
 rm -rf "$tmp"
 ls -lh data/colab_bundle.zip
