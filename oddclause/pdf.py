@@ -225,7 +225,7 @@ def parse(path: Path, on_page=None) -> Parsed:
                     lines = _text_layer(page)
                     figures = _figures(page)
                     needs_ocr = sum(len(x.text.strip()) for x in lines) < 40 and _has_image(page)
-                    image = page.render(scale=200 / 72, grayscale=True).to_pil().copy() if needs_ocr else None
+                    image = page.render(scale=_scale(page, 200 / 72), grayscale=True).to_pil().copy() if needs_ocr else None
                     page.close()
                 if needs_ocr:
                     scanned += 1
@@ -278,7 +278,53 @@ def parse(path: Path, on_page=None) -> Parsed:
     text = "".join(parts)
     if len(re.sub(r"\W", "", text)) < 30:
         raise PdfError("No readable text was found in this PDF.")
+    if len(text) > settings.max_chars:
+        # Every character is indexed and its statements may reach the model, so a page of tiny print repeated
+        # many times would cost as much as hundreds of real contracts.
+        raise PdfError("This PDF has more text than the app can read in one file.")
     return Parsed(text, pages, sum(p.ocr for p in pages), _tables(path, pages, text))
+
+
+# The largest picture drawn of one page. A page can claim any size and any shape, and a narrow page 200 inches
+# tall drawn 2,400 pixels wide would need gigabytes.
+MAX_PIXELS = 12_000_000
+MAX_LINES = 3000
+
+
+def _scale(page: pdfium.PdfPage, wanted: float) -> float:
+    w, h = max(1.0, page.get_size()[0]), max(1.0, page.get_size()[1])
+    # WebP, the format pages are sent in, holds at most 16,383 pixels a side.
+    return min(wanted, (MAX_PIXELS / (w * h)) ** 0.5, 16000 / max(w, h))
+
+
+_LIMITS = ("max_pages", "max_ocr_pages", "max_chars")
+
+
+def _read_task(path: str, thumbs: str | None, limits: dict, note) -> Parsed:
+    """Runs in a child process: read the file, then draw each page small, so a file that PDFium can't draw fails
+    here and not in the service."""
+    for name, value in limits.items():
+        object.__setattr__(settings, name, value)
+    parsed = parse(Path(path), lambda i, n: note(i, n))
+    if thumbs:
+        Path(thumbs).mkdir(parents=True, exist_ok=True)
+        for p in parsed.pages:
+            Path(thumbs, f"{p.number}-260.webp").write_bytes(_render_local(Path(path), p.number, 260))
+    return parsed
+
+
+def read(path: Path, on_page=None, thumbs: Path | None = None) -> Parsed:
+    """`parse`, in a child process with a time and memory limit."""
+    from . import sandbox
+    try:
+        return sandbox.run(_read_task, str(path), str(thumbs) if thumbs else None,
+                           {k: getattr(settings, k) for k in _LIMITS}, seconds=settings.parse_seconds,
+                           memory_mb=settings.parse_memory_mb, on_note=on_page)
+    except sandbox.Failed as e:
+        log.warning("reading %s stopped: %s", path.name, e.why)
+        raise PdfError({"timeout": "This file took too long to read.",
+                        "memory": "This file needs more memory to read than the app allows."}.get(
+                           e.why, "This file could not be read safely.")) from None
 
 
 def _tables(path: Path, pages: list[Page], text: str) -> list[Cell]:
@@ -289,7 +335,9 @@ def _tables(path: Path, pages: list[Page], text: str) -> list[Cell]:
         with pdfplumber.open(path) as doc:
             for page in pages:
                 src = doc.pages[page.number - 1]
-                if page.ocr or page.error or page.rotation or len(src.rects) + len(src.lines) < 4:
+                drawn = len(src.rects) + len(src.lines)
+                # Finding a grid compares every line with every other, so a page of thousands is not a table worth it.
+                if page.ocr or page.error or page.rotation or not 4 <= drawn <= MAX_LINES:
                     continue
                 x0, top, x1, bottom = src.bbox
                 for table in src.find_tables():
@@ -371,16 +419,37 @@ def _picture(path: Path, number: int, scale_for):
         doc = pdfium.PdfDocument(path)
         try:
             page = doc[number - 1]
-            return page.render(scale=scale_for(page)).to_pil().convert("RGB").copy()
+            return page.render(scale=_scale(page, scale_for(page))).to_pil().convert("RGB").copy()
         finally:
             doc.close()
 
 
-def render(path: Path, number: int, width: int) -> bytes:
-    image = _picture(path, number, lambda page: width / page.get_width())
+def _render_local(path: Path, number: int, width: int) -> bytes:
+    image = _picture(path, number, lambda page: width / max(1.0, page.get_width()))
     buf = io.BytesIO()
     image.save(buf, "WEBP", quality=82)
     return buf.getvalue()
+
+
+# Pictures are drawn in child processes too. Two at a time, so readers scrolling quickly can't take every core.
+_drawing = threading.BoundedSemaphore(2)
+
+
+def _isolated(task, *args) -> bytes:
+    from . import sandbox
+    with _drawing:
+        try:
+            return sandbox.run(task, *args, seconds=30, memory_mb=900)
+        except (sandbox.Failed, pdfium.PdfiumError, OSError, ValueError) as e:
+            raise PdfError("This page could not be drawn.") from e
+
+
+def _render_task(path: str, number: int, width: int, _note) -> bytes:
+    return _render_local(Path(path), number, width)
+
+
+def render(path: Path, number: int, width: int) -> bytes:
+    return _isolated(_render_task, str(path), number, width)
 
 
 def words_in(page_lines: list, rect: list[float]) -> tuple[int, int] | None:
@@ -393,6 +462,11 @@ def words_in(page_lines: list, rect: list[float]) -> tuple[int, int] | None:
 
 def crop(path: Path, number: int, rect: list[float], width: int = 900) -> bytes:
     """Part of a page as a PNG, for reports and for reading a drawn region."""
+    return _isolated(_crop_task, str(path), number, list(rect), width)
+
+
+def _crop_task(path: str, number: int, rect: list[float], width: int, _note) -> bytes:
+    path = Path(path)
     x0, y0, x1, y1 = rect
     image = _picture(path, number, lambda page: min(5.0, width / max(1.0, page.get_width() * (x1 - x0))))
     w, h = image.size
