@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import time
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -33,12 +34,22 @@ def title_of(file: str) -> str:
     return " ".join(name.replace("_", " ").replace("-", " ").split())[:120]
 
 
-def embed(texts: list[str]) -> np.ndarray:
-    key = hashlib.sha256("\0".join([models.EMBED_REPO, models.EMBED_FILE, *texts]).encode())
+@lru_cache(2)
+def embedder_for(spec: models.EmbedSpec) -> models.Embedder:
+    return models.embedder() if spec == models.EMBED else models.Embedder(spec)
+
+
+def embed(texts: list[str], spec: models.EmbedSpec = models.EMBED, kind: str = "passage") -> np.ndarray:
+    """Vectors for passages or questions, cached on disk by model and text."""
+    lead = spec.query_prefix if kind == "query" else spec.passage_prefix
+    full = [lead + t for t in texts]
+    # The production model keeps its original cache key so earlier runs are reused.
+    name = [spec.repo, spec.file] if spec == models.EMBED else [repr(spec)]
+    key = hashlib.sha256("\0".join([*name, *full]).encode())
     path = CACHE / f"{key.hexdigest()[:20]}.npy"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        np.save(path, models.embedder().passages(texts))
+        np.save(path, embedder_for(spec).passages(full, prefix=""))
     return np.load(path)
 
 
@@ -103,8 +114,8 @@ def main() -> None:
     args = ap.parse_args()
     docs, questions = legalbench.mini(*legalbench.load())
     print(f"{len(docs)} contracts, {len(questions)} questions", flush=True)
-    qv = {"corpus": embed([models.QUERY_PREFIX + q.query for q in questions]),
-          "contract": embed([models.QUERY_PREFIX + q.short for q in questions])}
+    qv = {"corpus": embed([q.query for q in questions], kind="query"),
+          "contract": embed([q.short for q in questions], kind="query")}
     out = Path("data/evals/retrieval_quick.json") if args.quick else OUT
     out.parent.mkdir(parents=True, exist_ok=True)
     results: list[dict] = []
