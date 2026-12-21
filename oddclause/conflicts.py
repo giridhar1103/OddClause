@@ -783,8 +783,8 @@ def log_action(workspace_id, finding_id, action: str, detail: dict) -> None:
            workspace_id, finding_id, action, Jsonb(detail))
 
 
-def without(workspace_id, excluded: set[str]) -> dict:
-    """What would change if some documents were not here. Nothing is modified."""
+def without(workspace_id, excluded: set[str], owner: str) -> dict:
+    """What would change if some documents were not here. Nothing is modified. Only this visitor's answers count."""
     out = {"gone": [], "weaker": [], "answers": []}
     for f in db.rows("select id, title from findings where workspace_id = %s and verification <> 'rejected'",
                      workspace_id):
@@ -795,8 +795,8 @@ def without(workspace_id, excluded: set[str]) -> dict:
             continue
         sides = {s["side"].lower() for s in left if s["stance"] != "context"}
         out["gone" if len(sides) < 2 else "weaker"].append({"id": str(f["id"]), "title": f["title"]})
-    for a in db.rows("select id, question, body from answers where workspace_id = %s and status = 'done'",
-                     workspace_id):
+    for a in db.rows("select id, question, body from answers where workspace_id = %s and status = 'done' and owner = any(%s)",
+                     workspace_id, [owner, "sample"]):
         points = a["body"].get("points", [])
         lost = [p for p in points if p["quotes"] and all(str(q.get("document")) in excluded for q in p["quotes"])]
         if lost:

@@ -53,8 +53,9 @@ def _context(text: str, s: dict) -> dict:
     return {"before": " ".join(text[left:s["start_char"]].split()), "after": " ".join(text[s["end_char"]:right].split())}
 
 
-def finding_detail(f: dict) -> dict:
-    """What surrounds one finding: history, related findings and the answers it touches."""
+def finding_detail(f: dict, owner: str) -> dict:
+    """What surrounds one finding: history, related findings and the answers it touches. On a shared sample other
+    visitors ask questions too, and theirs are not shown."""
     docs = {q["document"] for q in f["sources"]}
     related = [{"id": r["id"], "title": r["title"], "category": r["category"]} for r in db.rows(
         "select distinct f.id, f.title, f.category, f.topic from findings f join finding_sources s on s.finding_id = f.id "
@@ -62,8 +63,8 @@ def finding_detail(f: dict) -> dict:
         "s.start_char in (select start_char from finding_sources where finding_id = %s) and s.document_id = any(%s::uuid[]))",
         f["workspace_id"], f["id"], f["topic"], f["id"], list(docs))]
     answers = []
-    for a in db.rows("select id, question, body, impact from answers where workspace_id = %s and status = 'done'",
-                     f["workspace_id"]):
+    for a in db.rows("select id, question, body, impact from answers where workspace_id = %s and status = 'done' and "
+                     "owner = any(%s)", f["workspace_id"], [owner, "sample"]):
         known = [c["id"] for c in a["body"].get("conflicts", [])] + [c["id"] for c in a["impact"]]
         if str(f["id"]) in known:
             answers.append({"id": a["id"], "question": a["question"], "after": str(f["id"]) in
