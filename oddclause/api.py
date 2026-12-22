@@ -83,8 +83,11 @@ async def headers(request: Request, call_next):
     r.headers.setdefault("X-Content-Type-Options", "nosniff")
     r.headers.setdefault("Referrer-Policy", "no-referrer")
     r.headers.setdefault(
-        "Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; "
-        "font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
+        # Cloudflare adds its analytics beacon to every page on the site; vite inlines small fonts as data URLs.
+        "Content-Security-Policy", "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; "
+        "connect-src 'self' https://cloudflareinsights.com; img-src 'self' blob: data:; "
+        "style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'none'; "
+        "form-action 'self'; frame-ancestors 'none'")
     r.headers.setdefault("Cross-Origin-Opener-Policy", "same-origin")
     r.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     r.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=()")
