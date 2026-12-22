@@ -13,6 +13,7 @@ import argparse
 import hashlib
 import json
 import time
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -33,12 +34,26 @@ def title_of(file: str) -> str:
     return " ".join(name.replace("_", " ").replace("-", " ").split())[:120]
 
 
-def embed(texts: list[str]) -> np.ndarray:
-    key = hashlib.sha256("\0".join([models.EMBED_REPO, models.EMBED_FILE, *texts]).encode())
+@lru_cache(2)
+def embedder_for(spec: models.EmbedSpec) -> models.Embedder:
+    return models.embedder() if spec == models.EMBED else models.Embedder(spec)
+
+
+SPEC = models.EMBED     # changed by --embedder
+
+
+def embed(texts: list[str], spec: models.EmbedSpec | None = None, kind: str = "passage") -> np.ndarray:
+    """Vectors for passages or questions, cached on disk by model and text."""
+    spec = spec or SPEC
+    lead = spec.query_prefix if kind == "query" else spec.passage_prefix
+    full = [lead + t for t in texts]
+    # The production model keeps its original cache key so earlier runs are reused.
+    name = [spec.repo, spec.file] if spec == models.EMBED else [repr(spec)]
+    key = hashlib.sha256("\0".join([*name, *full]).encode())
     path = CACHE / f"{key.hexdigest()[:20]}.npy"
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
-        np.save(path, models.embedder().passages(texts))
+        np.save(path, embedder_for(spec).passages(full, prefix=""))
     return np.load(path)
 
 
@@ -92,6 +107,22 @@ def summarise(questions, spans, ranked: list[list[int]]) -> dict:
     return out
 
 
+def use_models(embedder: str | None, adapter: str | None, reranker: str | None) -> None:
+    """Point the benchmark at locally trained models instead of the production ones."""
+    global SPEC
+    if embedder:
+        from .embedders import candidate
+        SPEC = candidate("local:" + embedder)[0]
+    if adapter:
+        models.ADAPTER = Path(adapter)
+        models._adapter.cache_clear()
+    if reranker:
+        path = Path(reranker).resolve()
+        local = (models.Reranker(str(path.parent), path.name) if path.suffix == ".onnx"
+                 else models.Reranker(str(path), "model_quantized.onnx"))
+        models.reranker = lambda: local
+
+
 # (chunking, section titles added, fine-tuned question adapter). The first one is production.
 SETUPS = [("clause", True, True), ("clause", True, False), ("clause", False, False),
           ("paragraph", False, False), ("recursive", False, False), ("fixed", False, False)]
@@ -100,11 +131,16 @@ SETUPS = [("clause", True, True), ("clause", True, False), ("clause", False, Fal
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--contract-only", action="store_true", help="skip the all-contracts setting")
+    ap.add_argument("--embedder", help="folder exported by train/embedder_finetune.py")
+    ap.add_argument("--adapter", help="query adapter .npy for that embedder")
+    ap.add_argument("--reranker", help="folder exported by train/reranker_finetune.py, or one .onnx file in it")
     args = ap.parse_args()
+    use_models(args.embedder, args.adapter, args.reranker)
     docs, questions = legalbench.mini(*legalbench.load())
     print(f"{len(docs)} contracts, {len(questions)} questions", flush=True)
-    qv = {"corpus": embed([models.QUERY_PREFIX + q.query for q in questions]),
-          "contract": embed([models.QUERY_PREFIX + q.short for q in questions])}
+    qv = {"corpus": embed([q.query for q in questions], kind="query"),
+          "contract": embed([q.short for q in questions], kind="query")}
     out = Path("data/evals/retrieval_quick.json") if args.quick else OUT
     out.parent.mkdir(parents=True, exist_ok=True)
     results: list[dict] = []
@@ -125,7 +161,8 @@ def main() -> None:
                   f"P@8 {a['precision'][3]:4.1f}", flush=True)
         out.write_text(json.dumps({
             "ks": KS, "contracts": len(docs), "questions": len(questions),
-            "embedder": models.EMBED_REPO, "reranker": models.RERANK_REPO,
+            "embedder": args.embedder or models.EMBED_REPO, "reranker": args.reranker or models.RERANK_REPO,
+            "adapter": args.adapter or "production",
             "run_at": time.strftime("%Y-%m-%d"), "results": results}, indent=1))
 
     stage1 = {}
@@ -133,7 +170,7 @@ def main() -> None:
         t0 = time.time()
         ix = Index(docs, *setup[:2])
         print(f"\n{setup}: {len(ix.spans)} chunks in {time.time() - t0:.0f}s", flush=True)
-        for scope in ("corpus", "contract"):
+        for scope in ("contract",) if args.contract_only else ("corpus", "contract"):
             t0 = time.time()
             vecs = models.adapt(qv[scope]) if setup[2] else qv[scope]
             got = [first_stage(ix, q, v, scope, models.VECTOR_WEIGHT if setup[2] else 1)
