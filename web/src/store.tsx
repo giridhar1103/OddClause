@@ -123,7 +123,12 @@ export function Provider({ id, view, item, children }: { id: string; view: strin
     return () => { gone = true; window.clearTimeout(timer); };
   }, [busy, id, refresh]);
   useEffect(() => {
-    document.documentElement.dataset.theme = prefs.dark ? "dark" : "light";
+    const root = document.documentElement;
+    const theme = prefs.dark ? "dark" : "light";
+    // A theme switch cross-fades where the browser can, and snaps where it can't or motion is reduced.
+    const fade = root.dataset.theme && root.dataset.theme !== theme && "startViewTransition" in document && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (fade) (document as Document & { startViewTransition: (f: () => void) => unknown }).startViewTransition(() => { root.dataset.theme = theme; });
+    else root.dataset.theme = theme;
     localStorage.setItem("oddclause", JSON.stringify(prefs));
   }, [prefs]);
   useEffect(() => {

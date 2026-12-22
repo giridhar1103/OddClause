@@ -1,16 +1,17 @@
-import "@fontsource-variable/instrument-sans";
+import "@fontsource-variable/inter/opsz.css";
 import "@fontsource-variable/jetbrains-mono";
-import "@fontsource/source-serif-4/400.css";
-import "@fontsource/source-serif-4/600.css";
+import "@fontsource-variable/source-serif-4/wght.css";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Accuracy } from "./Accuracy";
 import { Home } from "./Home";
 import { SpaceApp } from "./App";
+import "./tokens.css";
 import "./styles.css";
 import "./app.css";
 import "./pages.css";
 import "./landing.css";
+import "./screens.css";
 
 // Hash routes keep the app working under any path prefix.
 function useRoute(): string[] {

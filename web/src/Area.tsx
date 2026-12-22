@@ -1,6 +1,7 @@
 import { ArrowLeft, Check, Copy, Download, FileSpreadsheet, GitCompareArrows, Languages, Lightbulb, ListCollapse, Search } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { api, type BlockType, type RegionReply } from "./api";
+import { Pick } from "./Pick";
 import { type Task, useStore } from "./store";
 
 const KIND: Record<BlockType, string> = { heading: "Heading", paragraph: "Paragraph", list: "List", table: "Table", figure: "Figure" };
@@ -127,7 +128,7 @@ export function AreaPanel({ task }: { task: Task }) {
             {action("similar", <Search size={16} />, "Find similar passages", () => act("similar", "Similar passages"))}
             <div className="translate">
               {action("translate", <Languages size={16} />, "Translate to", () => act("translate", language))}
-              <select value={language} onChange={(e) => setLanguage(e.target.value)} aria-label="Language">{LANGUAGES.map((l) => <option key={l}>{l}</option>)}</select>
+              <Pick className="lang-pick" label="Language" value={language} onChange={setLanguage} choices={LANGUAGES.map((l) => ({ value: l, label: l }))} />
             </div>
           </div>
           {busy && <p className="working" aria-live="polite">Working on it</p>}

@@ -1,4 +1,4 @@
-import { ChevronDown, CornerDownLeft, Pin, RotateCcw } from "lucide-react";
+import { ArrowRight, ChevronDown, CornerDownLeft, Pin, RotateCcw } from "lucide-react";
 import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import { api, type Answer, ask, type Passage, type Point, type Quote } from "./api";
 import { litAnswer, plain, useHovered, useStore } from "./store";
@@ -68,7 +68,7 @@ export function Ask() {
     <div className="ask">
       <div className="scroll" ref={list}>
         {answers.length > 0 && <label className="check support-toggle"><input type="checkbox" checked={s.prefs.support} onChange={(e) => s.setPrefs({ support: e.target.checked })} />Show how each statement is supported</label>}
-        {!answers.length && !pending && <div className="ideas"><p>Ask anything about {docs.length > 1 ? "these documents" : "this document"}. Try one of these:</p>{ideas.map((q) => <button key={q} onClick={() => send(q)} disabled={!docs.length}>{q}</button>)}</div>}
+        {!answers.length && !pending && <div className="ideas"><h2>Ask the {docs.length > 1 ? "documents" : "document"}</h2><p>Every answer cites the exact sentence it rests on. Try one of these:</p>{ideas.map((q) => <button key={q} onClick={() => send(q)} disabled={!docs.length}><span>{q}</span><ArrowRight size={15} aria-hidden /></button>)}</div>}
         {answers.map((a) => <AnswerCard key={a.id} a={a} />)}
         {pending && (
           <article className="answer">

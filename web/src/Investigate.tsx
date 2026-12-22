@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Columns2, Download, FileText, Redo2, Undo2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Change, type Finding, type FindingDetail, type Source } from "./api";
+import { Pick } from "./Pick";
 import { litFinding, type Pane, useStore } from "./store";
 
 const STATES: { key: string; name: string; test: (f: Finding) => boolean }[] = [
@@ -17,6 +18,9 @@ const NAMES: Record<string, string> = {
 const CHECKED: Record<string, string> = {
   verified: "Checked twice against the original text", uncertain: "The documents don't settle this", computed: "Found by calculation",
 };
+
+/** The finding last opened, so the list can mark what the pages beside it still show. */
+let lastSeen = "";
 
 const day = (iso: string) => new Date(`${iso}T00:00`).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 
@@ -77,12 +81,14 @@ export function Investigate() {
       {s.space.analysis === "failed" && <p className="error">{s.space.analysis_note}</p>}
       {s.space.findings.length > 0 && (
         <>
-          <div className="states" role="group" aria-label="Show">{STATES.map((x) => (
-            <button key={x.key} aria-pressed={filter === x.key} data-tone={x.key} onClick={() => setFilter(x.key)}><b>{s.space.findings.filter(x.test).length}</b>{x.name}</button>
-          ))}</div>
+          <div className="tally" role="group" aria-label="Show">{STATES.map((x) => {
+            const n = s.space.findings.filter(x.test).length;
+            return <button key={x.key} aria-pressed={filter === x.key} data-tone={x.key} data-zero={n === 0} onClick={() => setFilter(x.key)}><b>{n}</b><span>{x.name}</span></button>;
+          })}</div>
           <div className="filters">
-            <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind of finding"><option value="">Every kind</option>{kinds.map((k) => <option key={k} value={k}>{NAMES[k] ?? k}</option>)}</select>
-            {s.space.documents.length > 1 && <select value={doc} onChange={(e) => setDoc(e.target.value)} aria-label="Only findings in"><option value="">All documents</option>{s.space.documents.map((d) => <option key={d.id} value={d.id}>{d.filename}</option>)}</select>}
+            <Pick label="Kind" value={kind} onChange={setKind} choices={[{ value: "", label: "Every kind" }, ...kinds.map((k) => ({ value: k, label: NAMES[k] ?? k, hint: String(s.space.findings.filter((f) => f.category === k).length) }))]} />
+            {s.space.documents.length > 1 && <Pick label="In" value={doc} onChange={setDoc} choices={[{ value: "", label: "All documents" }, ...s.space.documents.map((d) => ({ value: d.id, label: d.filename.replace(/\.pdf$/i, "") }))]} />}
+            {(kind || doc) && <button className="link clear" onClick={() => { setKind(""); setDoc(""); }}>Clear</button>}
           </div>
         </>
       )}
@@ -110,21 +116,34 @@ export function FindingCard({ f }: { f: Finding }) {
   const s = useStore();
   // One position for each document here. The finding itself lists every source.
   const all = sides(f).filter((g, i, x) => x.findIndex((o) => o[0].document === g[0].document && o[0].stance === g[0].stance) === i);
+  // The finding last opened stays marked while the viewer still shows one of its documents.
+  const current = lastSeen === f.id && s.panes.some((p) => f.sources.some((q) => q.document === p.doc));
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (current) ref.current?.scrollIntoView({ block: "nearest" }); }, []);
   return (
-    <button className="finding" data-severity={f.severity} onClick={() => s.go("investigate", f.id)}>
-      <span className="tags">
-        <em data-kind={f.verification === "uncertain" ? "unsure" : f.category}>{NAMES[f.category] ?? f.category}</em>
-        {f.severity === "critical" && <em data-kind="critical">Critical</em>}
-        {f.review !== "open" && <em data-kind="done">{f.review}</em>}
-        {f.reopened && <em data-kind="unsure">Reopened</em>}
-      </span>
+    <button className="finding" ref={ref} data-severity={f.severity} data-unsure={f.verification === "uncertain"} data-done={f.review !== "open"}
+      aria-current={current || undefined} onClick={() => s.go("investigate", f.id)}>
+      <Meta f={f} />
       <strong>{f.title}</strong>
       {all.length > 1 && (
-        <span className="versus">
-          {all.slice(0, 4).map((g) => <span key={g[0].side} data-mark={g[0].stance}><b>{g[0].side}</b><small>{[...new Set(g.map((q) => q.kind || q.title))].join(", ")}</small></span>)}
+        <span className="sides" data-count={Math.min(all.length, 4)}>
+          {all.slice(0, 4).map((g) => <span key={g[0].side} data-mark={g[0].stance}><span className="said">{g[0].side}</span><small>{[...new Set(g.map((q) => q.kind || q.title))].join(", ")}</small></span>)}
         </span>
       )}
     </button>
+  );
+}
+
+/** Kind, severity and state as one quiet line of small capitals. */
+function Meta({ f }: { f: Finding }) {
+  return (
+    <span className="meta">
+      <span>{NAMES[f.category] ?? f.category}</span>
+      {f.severity === "critical" && <span data-tone="critical">Critical</span>}
+      {f.verification === "uncertain" && f.review === "open" && <span data-tone="unsure">To decide</span>}
+      {f.review !== "open" && <span data-tone="done">{f.review}</span>}
+      {f.reopened && <span data-tone="unsure">Reopened</span>}
+    </span>
   );
 }
 
@@ -194,6 +213,7 @@ function Detail({ f, prev, next }: { f: Finding; prev?: string; next?: string })
     else if (lit.length && window.innerWidth > 900) s.open(lit, Math.max(0, f.sources.indexOf(a ?? f.sources[0])));
   };
   useEffect(() => {
+    lastSeen = f.id;
     both();
     setMore(null);
     api.finding(f.id).then(setMore).catch(() => {});
@@ -223,8 +243,7 @@ function Detail({ f, prev, next }: { f: Finding; prev?: string; next?: string })
         <button className="icon" disabled={!prev} onClick={() => s.go("investigate", prev)} title="Previous (K)" aria-label="Previous finding"><ArrowLeft size={16} /></button>
         <button className="icon" disabled={!next} onClick={() => s.go("investigate", next)} title="Next (J)" aria-label="Next finding"><ArrowRight size={16} /></button>
       </header>
-      <span className="tags"><em data-kind={f.verification === "uncertain" ? "unsure" : f.category}>{NAMES[f.category] ?? f.category}</em>{f.severity === "critical" && <em data-kind="critical">Critical</em>}</span>
-      <h2 className="detail-title">{f.title}</h2>
+      <div className="detail-head" data-severity={f.severity}><Meta f={f} /><h2 className="detail-title">{f.title}</h2></div>
       <p>{f.explanation}</p>
       {f.reopened && <p className="notice-line">{f.reopened}</p>}
       {v.controls && v.basis && (

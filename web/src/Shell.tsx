@@ -6,7 +6,8 @@ import { BRAND } from "./brand";
 export function Logo() {
   return (
     <a className="logo" href="#/" aria-label={`${BRAND.name} home`}>
-      <mark>{BRAND.first}</mark>{BRAND.second}
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" /><path className="lines" d="M8.5 9.5h15M8.5 22.5h9" strokeWidth="2.4" strokeLinecap="round" /><path className="odd" d="M8.5 16h3.5l2.2-3 2.8 6 2.8-6 2.2 3h2.5" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      <span><mark>{BRAND.first}</mark>{BRAND.second}</span>
     </a>
   );
 }
