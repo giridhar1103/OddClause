@@ -1,0 +1,1162 @@
+{
+ "models": [
+  {
+   "name": "bge-small",
+   "repo": "Xenova/bge-small-en-v1.5",
+   "file": "onnx/model_quantized.onnx",
+   "dim": 384,
+   "pooling": "cls",
+   "adapter": true,
+   "rows": [
+    {
+     "test": "Same question types, new contracts",
+     "questions": 194,
+     "before": {
+      "dense": [
+       40.1,
+       63.1,
+       73.8
+      ],
+      "hybrid": [
+       44.7,
+       66.3,
+       76.4
+      ]
+     },
+     "after": {
+      "dense": [
+       59.6,
+       82.9,
+       92.1
+      ],
+      "hybrid": [
+       52.0,
+       74.5,
+       81.9
+      ]
+     }
+    },
+    {
+     "test": "New question types, new contracts",
+     "questions": 73,
+     "before": {
+      "dense": [
+       35.1,
+       64.3,
+       69.6
+      ],
+      "hybrid": [
+       48.5,
+       64.4,
+       73.2
+      ]
+     },
+     "after": {
+      "dense": [
+       49.5,
+       71.6,
+       78.7
+      ],
+      "hybrid": [
+       47.0,
+       65.7,
+       77.9
+      ]
+     }
+    },
+    {
+     "test": "A different dataset (NDAs)",
+     "questions": 194,
+     "before": {
+      "dense": [
+       39.6,
+       79.1,
+       90.5
+      ],
+      "hybrid": [
+       50.8,
+       81.7,
+       92.6
+      ]
+     },
+     "after": {
+      "dense": [
+       47.7,
+       80.6,
+       92.1
+      ],
+      "hybrid": [
+       52.2,
+       82.5,
+       93.6
+      ]
+     }
+    }
+   ],
+   "probe": {
+    "seconds_per_1000_passages": 111.4,
+    "query_ms_p50": 12.2,
+    "query_ms_p95": 31.7,
+    "load_rss_mb": 36,
+    "peak_rss_mb": 530,
+    "file_mb": 32
+   }
+  },
+  {
+   "name": "bge-base",
+   "repo": "Xenova/bge-base-en-v1.5",
+   "file": "onnx/model_quantized.onnx",
+   "dim": 768,
+   "pooling": "cls",
+   "adapter": true,
+   "rows": [
+    {
+     "test": "Same question types, new contracts",
+     "questions": 194,
+     "before": {
+      "dense": [
+       35.8,
+       62.9,
+       74.5
+      ],
+      "hybrid": [
+       46.0,
+       66.5,
+       74.7
+      ]
+     },
+     "after": {
+      "dense": [
+       53.3,
+       81.4,
+       88.0
+      ],
+      "hybrid": [
+       49.2,
+       73.4,
+       82.5
+      ]
+     }
+    },
+    {
+     "test": "New question types, new contracts",
+     "questions": 73,
+     "before": {
+      "dense": [
+       31.6,
+       62.0,
+       72.5
+      ],
+      "hybrid": [
+       46.3,
+       65.1,
+       70.3
+      ]
+     },
+     "after": {
+      "dense": [
+       38.2,
+       71.0,
+       79.7
+      ],
+      "hybrid": [
+       47.9,
+       68.1,
+       77.1
+      ]
+     }
+    },
+    {
+     "test": "A different dataset (NDAs)",
+     "questions": 194,
+     "before": {
+      "dense": [
+       32.8,
+       79.3,
+       88.5
+      ],
+      "hybrid": [
+       50.5,
+       83.7,
+       93.3
+      ]
+     },
+     "after": {
+      "dense": [
+       41.0,
+       81.1,
+       91.3
+      ],
+      "hybrid": [
+       53.2,
+       82.6,
+       94.2
+      ]
+     }
+    }
+   ],
+   "probe": {
+    "seconds_per_1000_passages": 373.2,
+    "query_ms_p50": 27.4,
+    "query_ms_p95": 58.3,
+    "load_rss_mb": 137,
+    "peak_rss_mb": 649,
+    "file_mb": 105
+   }
+  },
+  {
+   "name": "gte-modernbert",
+   "repo": "Alibaba-NLP/gte-modernbert-base",
+   "file": "onnx/model_int8.onnx",
+   "dim": 768,
+   "pooling": "cls",
+   "adapter": false,
+   "rows": [
+    {
+     "test": "Same question types, new contracts",
+     "questions": 194,
+     "before": {
+      "dense": [
+       39.1,
+       60.5,
+       67.4
+      ],
+      "hybrid": [
+       42.6,
+       66.8,
+       74.3
+      ]
+     },
+     "after": null
+    },
+    {
+     "test": "New question types, new contracts",
+     "questions": 73,
+     "before": {
+      "dense": [
+       35.3,
+       56.3,
+       60.8
+      ],
+      "hybrid": [
+       43.9,
+       64.0,
+       71.4
+      ]
+     },
+     "after": null
+    },
+    {
+     "test": "A different dataset (NDAs)",
+     "questions": 194,
+     "before": {
+      "dense": [
+       33.6,
+       77.4,
+       89.3
+      ],
+      "hybrid": [
+       45.8,
+       81.2,
+       93.6
+      ]
+     },
+     "after": null
+    }
+   ],
+   "probe": {
+    "seconds_per_1000_passages": 230.6,
+    "query_ms_p50": 24.9,
+    "query_ms_p95": 31.8,
+    "load_rss_mb": 201,
+    "peak_rss_mb": 834,
+    "file_mb": 143
+   }
+  },
+  {
+   "name": "mxbai-large",
+   "repo": "mixedbread-ai/mxbai-embed-large-v1",
+   "file": "onnx/model_quantized.onnx",
+   "dim": 1024,
+   "pooling": "cls",
+   "adapter": false,
+   "rows": [
+    {
+     "test": "Same question types, new contracts",
+     "questions": 194,
+     "before": {
+      "dense": [
+       40.4,
+       61.3,
+       71.7
+      ],
+      "hybrid": [
+       46.7,
+       66.1,
+       75.2
+      ]
+     },
+     "after": null
+    },
+    {
+     "test": "New question types, new contracts",
+     "questions": 73,
+     "before": {
+      "dense": [
+       46.2,
+       64.8,
+       75.3
+      ],
+      "hybrid": [
+       49.8,
+       65.2,
+       73.4
+      ]
+     },
+     "after": null
+    },
+    {
+     "test": "A different dataset (NDAs)",
+     "questions": 194,
+     "before": {
+      "dense": [
+       36.4,
+       66.9,
+       89.3
+      ],
+      "hybrid": [
+       50.4,
+       78.6,
+       93.9
+      ]
+     },
+     "after": null
+    }
+   ],
+   "probe": {
+    "seconds_per_1000_passages": 557.7,
+    "query_ms_p50": 65.9,
+    "query_ms_p95": 95.8,
+    "load_rss_mb": 524,
+    "peak_rss_mb": 1238,
+    "file_mb": 321
+   }
+  },
+  {
+   "name": "mxbai-large@256",
+   "repo": "mixedbread-ai/mxbai-embed-large-v1",
+   "file": "onnx/model_quantized.onnx",
+   "dim": 256,
+   "pooling": "cls",
+   "adapter": false,
+   "rows": [
+    {
+     "test": "Same question types, new contracts",
+     "questions": 194,
+     "before": {
+      "dense": [
+       33.3,
+       58.0,
+       67.4
+      ],
+      "hybrid": [
+       43.4,
+       65.7,
+       75.3
+      ]
+     },
+     "after": null
+    },
+    {
+     "test": "New question types, new contracts",
+     "questions": 73,
+     "before": {
+      "dense": [
+       36.2,
+       59.3,
+       68.7
+      ],
+      "hybrid": [
+       51.1,
+       64.4,
+       73.3
+      ]
+     },
+     "after": null
+    },
+    {
+     "test": "A different dataset (NDAs)",
+     "questions": 194,
+     "before": {
+      "dense": [
+       31.8,
+       65.1,
+       86.4
+      ],
+      "hybrid": [
+       47.2,
+       79.1,
+       93.7
+      ]
+     },
+     "after": null
+    }
+   ],
+   "probe": {
+    "seconds_per_1000_passages": 557.7,
+    "query_ms_p50": 65.9,
+    "query_ms_p95": 95.8,
+    "load_rss_mb": 524,
+    "peak_rss_mb": 1238,
+    "file_mb": 321
+   }
+  },
+  {
+   "name": "qwen3-0.6b",
+   "repo": "onnx-community/Qwen3-Embedding-0.6B-ONNX",
+   "file": "onnx/model_int8.onnx",
+   "dim": 1024,
+   "pooling": "last",
+   "adapter": false,
+   "rows": [
+    {
+     "test": "Same question types, new contracts",
+     "questions": 194,
+     "before": {
+      "dense": [
+       50.0,
+       75.1,
+       83.6
+      ],
+      "hybrid": [
+       48.0,
+       70.4,
+       79.9
+      ]
+     },
+     "after": null
+    },
+    {
+     "test": "New question types, new contracts",
+     "questions": 73,
+     "before": {
+      "dense": [
+       46.9,
+       70.7,
+       77.9
+      ],
+      "hybrid": [
+       48.7,
+       67.4,
+       76.1
+      ]
+     },
+     "after": null
+    },
+    {
+     "test": "A different dataset (NDAs)",
+     "questions": 194,
+     "before": {
+      "dense": [
+       44.3,
+       77.7,
+       89.7
+      ],
+      "hybrid": [
+       52.4,
+       83.3,
+       94.8
+      ]
+     },
+     "after": null
+    }
+   ],
+   "probe": {
+    "seconds_per_1000_passages": 665.5,
+    "query_ms_p50": 141.2,
+    "query_ms_p95": 197.9,
+    "load_rss_mb": 891,
+    "peak_rss_mb": 2797,
+    "file_mb": 585
+   }
+  },
+  {
+   "name": "qwen3-0.6b@256",
+   "repo": "onnx-community/Qwen3-Embedding-0.6B-ONNX",
+   "file": "onnx/model_int8.onnx",
+   "dim": 256,
+   "pooling": "last",
+   "adapter": false,
+   "rows": [
+    {
+     "test": "Same question types, new contracts",
+     "questions": 194,
+     "before": {
+      "dense": [
+       40.4,
+       63.1,
+       77.3
+      ],
+      "hybrid": [
+       42.4,
+       68.1,
+       77.1
+      ]
+     },
+     "after": null
+    },
+    {
+     "test": "New question types, new contracts",
+     "questions": 73,
+     "before": {
+      "dense": [
+       29.4,
+       55.7,
+       66.7
+      ],
+      "hybrid": [
+       36.0,
+       63.6,
+       70.9
+      ]
+     },
+     "after": null
+    },
+    {
+     "test": "A different dataset (NDAs)",
+     "questions": 194,
+     "before": {
+      "dense": [
+       38.5,
+       73.5,
+       89.6
+      ],
+      "hybrid": [
+       50.5,
+       82.6,
+       94.1
+      ]
+     },
+     "after": null
+    }
+   ],
+   "probe": {
+    "seconds_per_1000_passages": 665.5,
+    "query_ms_p50": 141.2,
+    "query_ms_p95": 197.9,
+    "load_rss_mb": 891,
+    "peak_rss_mb": 2797,
+    "file_mb": 585
+   }
+  },
+  {
+   "name": "arctic-m",
+   "repo": "Snowflake/snowflake-arctic-embed-m-v1.5",
+   "file": "onnx/model_quantized.onnx",
+   "dim": 768,
+   "pooling": "cls",
+   "adapter": true,
+   "rows": [
+    {
+     "test": "Same question types, new contracts",
+     "questions": 194,
+     "before": {
+      "dense": [
+       41.0,
+       69.5,
+       79.1
+      ],
+      "hybrid": [
+       45.6,
+       67.9,
+       77.6
+      ]
+     },
+     "after": {
+      "dense": [
+       61.9,
+       82.9,
+       90.4
+      ],
+      "hybrid": [
+       51.3,
+       76.1,
+       82.7
+      ]
+     }
+    },
+    {
+     "test": "New question types, new contracts",
+     "questions": 73,
+     "before": {
+      "dense": [
+       46.8,
+       70.9,
+       79.3
+      ],
+      "hybrid": [
+       49.2,
+       68.0,
+       73.8
+      ]
+     },
+     "after": {
+      "dense": [
+       45.7,
+       77.4,
+       84.8
+      ],
+      "hybrid": [
+       49.3,
+       70.2,
+       77.5
+      ]
+     }
+    },
+    {
+     "test": "A different dataset (NDAs)",
+     "questions": 194,
+     "before": {
+      "dense": [
+       46.9,
+       84.8,
+       92.6
+      ],
+      "hybrid": [
+       55.8,
+       83.7,
+       94.7
+      ]
+     },
+     "after": {
+      "dense": [
+       50.1,
+       81.5,
+       92.6
+      ],
+      "hybrid": [
+       54.3,
+       84.6,
+       94.2
+      ]
+     }
+    }
+   ],
+   "probe": {
+    "seconds_per_1000_passages": 178.2,
+    "query_ms_p50": 23.0,
+    "query_ms_p95": 40.1,
+    "load_rss_mb": 144,
+    "peak_rss_mb": 744,
+    "file_mb": 105
+   }
+  },
+  {
+   "name": "arctic-m@256",
+   "repo": "Snowflake/snowflake-arctic-embed-m-v1.5",
+   "file": "onnx/model_quantized.onnx",
+   "dim": 256,
+   "pooling": "cls",
+   "adapter": true,
+   "rows": [
+    {
+     "test": "Same question types, new contracts",
+     "questions": 194,
+     "before": {
+      "dense": [
+       37.9,
+       64.9,
+       75.9
+      ],
+      "hybrid": [
+       44.1,
+       66.9,
+       77.1
+      ]
+     },
+     "after": {
+      "dense": [
+       61.5,
+       85.6,
+       89.9
+      ],
+      "hybrid": [
+       52.6,
+       73.8,
+       82.1
+      ]
+     }
+    },
+    {
+     "test": "New question types, new contracts",
+     "questions": 73,
+     "before": {
+      "dense": [
+       42.5,
+       68.5,
+       76.7
+      ],
+      "hybrid": [
+       49.4,
+       67.2,
+       75.0
+      ]
+     },
+     "after": {
+      "dense": [
+       45.6,
+       74.7,
+       80.0
+      ],
+      "hybrid": [
+       47.5,
+       70.8,
+       76.9
+      ]
+     }
+    },
+    {
+     "test": "A different dataset (NDAs)",
+     "questions": 194,
+     "before": {
+      "dense": [
+       43.7,
+       82.9,
+       93.4
+      ],
+      "hybrid": [
+       53.5,
+       83.1,
+       94.2
+      ]
+     },
+     "after": {
+      "dense": [
+       48.2,
+       79.3,
+       92.9
+      ],
+      "hybrid": [
+       53.6,
+       85.1,
+       94.4
+      ]
+     }
+    }
+   ],
+   "probe": {
+    "seconds_per_1000_passages": 178.2,
+    "query_ms_p50": 23.0,
+    "query_ms_p95": 40.1,
+    "load_rss_mb": 144,
+    "peak_rss_mb": 744,
+    "file_mb": 105
+   }
+  }
+ ],
+ "ks": [
+  1,
+  4,
+  8
+ ],
+ "threads": 2,
+ "run_at": "2026-12-22",
+ "report": {
+  "bge-small": {
+   "tests": {
+    "Same question types, new contracts": {
+     "raw": 73.8,
+     "raw_vs_bge_small_raw": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "adapted": 92.1,
+     "adapted_vs_production": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "New question types, new contracts": {
+     "raw": 69.6,
+     "raw_vs_bge_small_raw": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "adapted": 78.7,
+     "adapted_vs_production": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "A different dataset (NDAs)": {
+     "raw": 90.5,
+     "raw_vs_bge_small_raw": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "adapted": 92.1,
+     "adapted_vs_production": [
+      0.0,
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "probe": {
+    "seconds_per_1000_passages": 111.4,
+    "query_ms_p50": 12.2,
+    "query_ms_p95": 31.7,
+    "load_rss_mb": 36,
+    "peak_rss_mb": 530,
+    "file_mb": 32
+   }
+  },
+  "bge-base": {
+   "tests": {
+    "Same question types, new contracts": {
+     "raw": 74.5,
+     "raw_vs_bge_small_raw": [
+      0.8,
+      -3.2,
+      4.6
+     ],
+     "adapted": 88.0,
+     "adapted_vs_production": [
+      -4.2,
+      -7.6,
+      -0.9
+     ]
+    },
+    "New question types, new contracts": {
+     "raw": 72.5,
+     "raw_vs_bge_small_raw": [
+      2.9,
+      -4.0,
+      10.3
+     ],
+     "adapted": 79.7,
+     "adapted_vs_production": [
+      1.0,
+      -6.0,
+      8.2
+     ]
+    },
+    "A different dataset (NDAs)": {
+     "raw": 88.5,
+     "raw_vs_bge_small_raw": [
+      -2.0,
+      -5.5,
+      1.5
+     ],
+     "adapted": 91.3,
+     "adapted_vs_production": [
+      -0.8,
+      -2.9,
+      1.2
+     ]
+    }
+   },
+   "probe": {
+    "seconds_per_1000_passages": 373.2,
+    "query_ms_p50": 27.4,
+    "query_ms_p95": 58.3,
+    "load_rss_mb": 137,
+    "peak_rss_mb": 649,
+    "file_mb": 105
+   }
+  },
+  "gte-modernbert": {
+   "tests": {
+    "Same question types, new contracts": {
+     "raw": 67.4,
+     "raw_vs_bge_small_raw": [
+      -6.3,
+      -11.3,
+      -1.5
+     ]
+    },
+    "New question types, new contracts": {
+     "raw": 60.8,
+     "raw_vs_bge_small_raw": [
+      -8.8,
+      -17.3,
+      -0.4
+     ]
+    },
+    "A different dataset (NDAs)": {
+     "raw": 89.3,
+     "raw_vs_bge_small_raw": [
+      -1.2,
+      -5.0,
+      2.5
+     ]
+    }
+   },
+   "probe": {
+    "seconds_per_1000_passages": 230.6,
+    "query_ms_p50": 24.9,
+    "query_ms_p95": 31.8,
+    "load_rss_mb": 201,
+    "peak_rss_mb": 834,
+    "file_mb": 143
+   }
+  },
+  "mxbai-large": {
+   "tests": {
+    "Same question types, new contracts": {
+     "raw": 71.7,
+     "raw_vs_bge_small_raw": [
+      -2.1,
+      -6.7,
+      2.6
+     ]
+    },
+    "New question types, new contracts": {
+     "raw": 75.3,
+     "raw_vs_bge_small_raw": [
+      5.8,
+      0.0,
+      12.2
+     ]
+    },
+    "A different dataset (NDAs)": {
+     "raw": 89.3,
+     "raw_vs_bge_small_raw": [
+      -1.3,
+      -5.3,
+      2.5
+     ]
+    }
+   },
+   "probe": {
+    "seconds_per_1000_passages": 557.7,
+    "query_ms_p50": 65.9,
+    "query_ms_p95": 95.8,
+    "load_rss_mb": 524,
+    "peak_rss_mb": 1238,
+    "file_mb": 321
+   }
+  },
+  "mxbai-large@256": {
+   "tests": {
+    "Same question types, new contracts": {
+     "raw": 67.4,
+     "raw_vs_bge_small_raw": [
+      -6.4,
+      -11.6,
+      -1.4
+     ]
+    },
+    "New question types, new contracts": {
+     "raw": 68.7,
+     "raw_vs_bge_small_raw": [
+      -0.9,
+      -8.4,
+      6.8
+     ]
+    },
+    "A different dataset (NDAs)": {
+     "raw": 86.4,
+     "raw_vs_bge_small_raw": [
+      -4.1,
+      -8.9,
+      0.5
+     ]
+    }
+   },
+   "probe": {
+    "seconds_per_1000_passages": 557.7,
+    "query_ms_p50": 65.9,
+    "query_ms_p95": 95.8,
+    "load_rss_mb": 524,
+    "peak_rss_mb": 1238,
+    "file_mb": 321
+   }
+  },
+  "qwen3-0.6b": {
+   "tests": {
+    "Same question types, new contracts": {
+     "raw": 83.6,
+     "raw_vs_bge_small_raw": [
+      9.8,
+      5.3,
+      14.6
+     ]
+    },
+    "New question types, new contracts": {
+     "raw": 77.9,
+     "raw_vs_bge_small_raw": [
+      8.4,
+      0.9,
+      16.0
+     ]
+    },
+    "A different dataset (NDAs)": {
+     "raw": 89.7,
+     "raw_vs_bge_small_raw": [
+      -0.8,
+      -4.2,
+      2.4
+     ]
+    }
+   },
+   "probe": {
+    "seconds_per_1000_passages": 665.5,
+    "query_ms_p50": 141.2,
+    "query_ms_p95": 197.9,
+    "load_rss_mb": 891,
+    "peak_rss_mb": 2797,
+    "file_mb": 585
+   }
+  },
+  "qwen3-0.6b@256": {
+   "tests": {
+    "Same question types, new contracts": {
+     "raw": 77.3,
+     "raw_vs_bge_small_raw": [
+      3.6,
+      -1.7,
+      8.8
+     ]
+    },
+    "New question types, new contracts": {
+     "raw": 66.7,
+     "raw_vs_bge_small_raw": [
+      -2.9,
+      -12.5,
+      6.8
+     ]
+    },
+    "A different dataset (NDAs)": {
+     "raw": 89.6,
+     "raw_vs_bge_small_raw": [
+      -0.9,
+      -4.3,
+      2.4
+     ]
+    }
+   },
+   "probe": {
+    "seconds_per_1000_passages": 665.5,
+    "query_ms_p50": 141.2,
+    "query_ms_p95": 197.9,
+    "load_rss_mb": 891,
+    "peak_rss_mb": 2797,
+    "file_mb": 585
+   }
+  },
+  "arctic-m": {
+   "tests": {
+    "Same question types, new contracts": {
+     "raw": 79.1,
+     "raw_vs_bge_small_raw": [
+      5.3,
+      0.3,
+      10.4
+     ],
+     "adapted": 90.4,
+     "adapted_vs_production": [
+      -1.8,
+      -4.9,
+      1.2
+     ]
+    },
+    "New question types, new contracts": {
+     "raw": 79.3,
+     "raw_vs_bge_small_raw": [
+      9.7,
+      2.8,
+      17.3
+     ],
+     "adapted": 84.8,
+     "adapted_vs_production": [
+      6.1,
+      -0.5,
+      13.0
+     ]
+    },
+    "A different dataset (NDAs)": {
+     "raw": 92.6,
+     "raw_vs_bge_small_raw": [
+      2.0,
+      -0.5,
+      4.8
+     ],
+     "adapted": 92.6,
+     "adapted_vs_production": [
+      0.5,
+      -1.9,
+      3.1
+     ]
+    }
+   },
+   "probe": {
+    "seconds_per_1000_passages": 178.2,
+    "query_ms_p50": 23.0,
+    "query_ms_p95": 40.1,
+    "load_rss_mb": 144,
+    "peak_rss_mb": 744,
+    "file_mb": 105
+   }
+  },
+  "arctic-m@256": {
+   "tests": {
+    "Same question types, new contracts": {
+     "raw": 75.9,
+     "raw_vs_bge_small_raw": [
+      2.1,
+      -2.7,
+      6.9
+     ],
+     "adapted": 89.9,
+     "adapted_vs_production": [
+      -2.3,
+      -5.8,
+      1.2
+     ]
+    },
+    "New question types, new contracts": {
+     "raw": 76.7,
+     "raw_vs_bge_small_raw": [
+      7.2,
+      -0.4,
+      15.2
+     ],
+     "adapted": 80.0,
+     "adapted_vs_production": [
+      1.3,
+      -5.5,
+      8.1
+     ]
+    },
+    "A different dataset (NDAs)": {
+     "raw": 93.4,
+     "raw_vs_bge_small_raw": [
+      2.8,
+      0.2,
+      5.7
+     ],
+     "adapted": 92.9,
+     "adapted_vs_production": [
+      0.8,
+      -1.8,
+      3.6
+     ]
+    }
+   },
+   "probe": {
+    "seconds_per_1000_passages": 178.2,
+    "query_ms_p50": 23.0,
+    "query_ms_p95": 40.1,
+    "load_rss_mb": 144,
+    "peak_rss_mb": 744,
+    "file_mb": 105
+   }
+  }
+ }
+}
