@@ -123,8 +123,8 @@ export function FindingCard({ f }: { f: Finding }) {
   return (
     <button className="finding" ref={ref} data-severity={f.severity} data-unsure={f.verification === "uncertain"} data-done={f.review !== "open"}
       aria-current={current || undefined} onClick={() => s.go("investigate", f.id)}>
-      <Meta f={f} />
       <strong>{f.title}</strong>
+      <Meta f={f} />
       {all.length > 1 && (
         <span className="sides" data-count={Math.min(all.length, 4)}>
           {all.slice(0, 4).map((g) => <span key={g[0].side} data-mark={g[0].stance}><span className="said">{g[0].side}</span><small>{[...new Set(g.map((q) => q.kind || q.title))].join(", ")}</small></span>)}
@@ -243,7 +243,7 @@ function Detail({ f, prev, next }: { f: Finding; prev?: string; next?: string })
         <button className="icon" disabled={!prev} onClick={() => s.go("investigate", prev)} title="Previous (K)" aria-label="Previous finding"><ArrowLeft size={16} /></button>
         <button className="icon" disabled={!next} onClick={() => s.go("investigate", next)} title="Next (J)" aria-label="Next finding"><ArrowRight size={16} /></button>
       </header>
-      <div className="detail-head" data-severity={f.severity}><Meta f={f} /><h2 className="detail-title">{f.title}</h2></div>
+      <div className="detail-head" data-severity={f.severity}><h2 className="detail-title">{f.title}</h2><Meta f={f} /></div>
       <p>{f.explanation}</p>
       {f.reopened && <p className="notice-line">{f.reopened}</p>}
       {v.controls && v.basis && (
