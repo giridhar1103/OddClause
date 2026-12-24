@@ -1,0 +1,733 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-24T23:47:08+00:00",
+  "title": "Design System: OddClause",
+  "extensions": {
+    "colorMeta": {
+      "copy-white": {
+        "role": "neutral",
+        "displayName": "Copy White",
+        "canonical": "oklch(0.995 0.004 255)",
+        "cssVar": "--copy-white",
+        "night": "oklch(0.235 0.048 278)",
+        "tonalRamp": [
+          "oklch(0.15 0.006 255)",
+          "oklch(0.27 0.007 255)",
+          "oklch(0.39 0.008 255)",
+          "oklch(0.51 0.010 255)",
+          "oklch(0.63 0.009 255)",
+          "oklch(0.75 0.008 255)",
+          "oklch(0.86 0.007 255)",
+          "oklch(0.95 0.006 255)"
+        ]
+      },
+      "copy-canary": {
+        "role": "neutral",
+        "displayName": "Copy Canary",
+        "canonical": "oklch(0.935 0.112 98)",
+        "cssVar": "--copy-canary",
+        "night": "oklch(0.88 0.13 97)",
+        "tonalRamp": [
+          "oklch(0.15 0.063 98)",
+          "oklch(0.27 0.078 98)",
+          "oklch(0.39 0.092 98)",
+          "oklch(0.51 0.107 98)",
+          "oklch(0.63 0.102 98)",
+          "oklch(0.75 0.088 98)",
+          "oklch(0.86 0.074 98)",
+          "oklch(0.95 0.063 98)"
+        ]
+      },
+      "copy-pink": {
+        "role": "neutral",
+        "displayName": "Copy Pink",
+        "canonical": "oklch(0.905 0.052 8)",
+        "cssVar": "--copy-pink",
+        "night": "oklch(0.84 0.075 8)",
+        "tonalRamp": [
+          "oklch(0.15 0.034 8)",
+          "oklch(0.27 0.042 8)",
+          "oklch(0.39 0.050 8)",
+          "oklch(0.51 0.057 8)",
+          "oklch(0.63 0.055 8)",
+          "oklch(0.75 0.047 8)",
+          "oklch(0.86 0.040 8)",
+          "oklch(0.95 0.034 8)"
+        ]
+      },
+      "carbon": {
+        "role": "neutral",
+        "displayName": "Carbon Interleaf",
+        "canonical": "oklch(0.215 0.052 278)",
+        "cssVar": "--carbon",
+        "night": "oklch(0.165 0.04 278)",
+        "tonalRamp": [
+          "oklch(0.15 0.029 278)",
+          "oklch(0.27 0.036 278)",
+          "oklch(0.39 0.043 278)",
+          "oklch(0.51 0.050 278)",
+          "oklch(0.63 0.047 278)",
+          "oklch(0.75 0.041 278)",
+          "oklch(0.86 0.034 278)",
+          "oklch(0.95 0.029 278)"
+        ]
+      },
+      "desk": {
+        "role": "neutral",
+        "displayName": "Desk",
+        "canonical": "oklch(0.966 0.008 262)",
+        "cssVar": "--desk",
+        "night": "oklch(0.19 0.042 278)",
+        "tonalRamp": [
+          "oklch(0.15 0.006 262)",
+          "oklch(0.27 0.007 262)",
+          "oklch(0.39 0.008 262)",
+          "oklch(0.51 0.010 262)",
+          "oklch(0.63 0.009 262)",
+          "oklch(0.75 0.008 262)",
+          "oklch(0.86 0.007 262)",
+          "oklch(0.95 0.006 262)"
+        ]
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Well",
+        "canonical": "oklch(0.925 0.013 268)",
+        "cssVar": "--well",
+        "night": "oklch(0.16 0.036 278)",
+        "tonalRamp": [
+          "oklch(0.15 0.007 268)",
+          "oklch(0.27 0.009 268)",
+          "oklch(0.39 0.011 268)",
+          "oklch(0.51 0.012 268)",
+          "oklch(0.63 0.012 268)",
+          "oklch(0.75 0.010 268)",
+          "oklch(0.86 0.009 268)",
+          "oklch(0.95 0.007 268)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line",
+        "canonical": "oklch(0.885 0.02 272)",
+        "cssVar": "--line",
+        "night": "oklch(0.335 0.048 278)",
+        "tonalRamp": [
+          "oklch(0.15 0.011 272)",
+          "oklch(0.27 0.014 272)",
+          "oklch(0.39 0.017 272)",
+          "oklch(0.51 0.019 272)",
+          "oklch(0.63 0.018 272)",
+          "oklch(0.75 0.016 272)",
+          "oklch(0.86 0.013 272)",
+          "oklch(0.95 0.011 272)"
+        ]
+      },
+      "edge": {
+        "role": "neutral",
+        "displayName": "Edge",
+        "canonical": "oklch(0.74 0.035 274)",
+        "cssVar": "--edge",
+        "night": "oklch(0.47 0.05 278)",
+        "tonalRamp": [
+          "oklch(0.15 0.020 274)",
+          "oklch(0.27 0.024 274)",
+          "oklch(0.39 0.029 274)",
+          "oklch(0.51 0.033 274)",
+          "oklch(0.63 0.032 274)",
+          "oklch(0.75 0.027 274)",
+          "oklch(0.86 0.023 274)",
+          "oklch(0.95 0.020 274)"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover",
+        "canonical": "oklch(0.952 0.013 266)",
+        "cssVar": "--hover",
+        "night": "oklch(0.275 0.05 278)",
+        "tonalRamp": [
+          "oklch(0.15 0.007 266)",
+          "oklch(0.27 0.009 266)",
+          "oklch(0.39 0.011 266)",
+          "oklch(0.51 0.012 266)",
+          "oklch(0.63 0.012 266)",
+          "oklch(0.75 0.010 266)",
+          "oklch(0.86 0.009 266)",
+          "oklch(0.95 0.007 266)"
+        ]
+      },
+      "transfer-ink": {
+        "role": "primary",
+        "displayName": "Transfer Ink",
+        "canonical": "oklch(0.255 0.088 277)",
+        "cssVar": "--ink",
+        "night": "oklch(0.965 0.012 272)",
+        "tonalRamp": [
+          "oklch(0.15 0.050 277)",
+          "oklch(0.27 0.061 277)",
+          "oklch(0.39 0.073 277)",
+          "oklch(0.51 0.084 277)",
+          "oklch(0.63 0.080 277)",
+          "oklch(0.75 0.069 277)",
+          "oklch(0.86 0.058 277)",
+          "oklch(0.95 0.050 277)"
+        ]
+      },
+      "body-ink": {
+        "role": "primary",
+        "displayName": "Body Ink",
+        "canonical": "oklch(0.37 0.072 277)",
+        "cssVar": "--body",
+        "night": "oklch(0.87 0.026 273)",
+        "tonalRamp": [
+          "oklch(0.15 0.041 277)",
+          "oklch(0.27 0.050 277)",
+          "oklch(0.39 0.059 277)",
+          "oklch(0.51 0.069 277)",
+          "oklch(0.63 0.066 277)",
+          "oklch(0.75 0.056 277)",
+          "oklch(0.86 0.048 277)",
+          "oklch(0.95 0.041 277)"
+        ]
+      },
+      "soft-ink": {
+        "role": "primary",
+        "displayName": "Soft Ink",
+        "canonical": "oklch(0.455 0.055 277)",
+        "cssVar": "--soft",
+        "night": "oklch(0.76 0.032 275)",
+        "tonalRamp": [
+          "oklch(0.15 0.031 277)",
+          "oklch(0.27 0.038 277)",
+          "oklch(0.39 0.045 277)",
+          "oklch(0.51 0.053 277)",
+          "oklch(0.63 0.050 277)",
+          "oklch(0.75 0.043 277)",
+          "oklch(0.86 0.036 277)",
+          "oklch(0.95 0.031 277)"
+        ]
+      },
+      "canary-shade": {
+        "role": "neutral",
+        "displayName": "Canary Shade",
+        "canonical": "oklch(0.42 0.075 72)",
+        "cssVar": "--soft (light canary sections)",
+        "tonalRamp": [
+          "oklch(0.15 0.042 72)",
+          "oklch(0.27 0.052 72)",
+          "oklch(0.39 0.062 72)",
+          "oklch(0.51 0.072 72)",
+          "oklch(0.63 0.068 72)",
+          "oklch(0.75 0.059 72)",
+          "oklch(0.86 0.050 72)",
+          "oklch(0.95 0.042 72)"
+        ]
+      },
+      "pink-shade": {
+        "role": "neutral",
+        "displayName": "Pink Shade",
+        "canonical": "oklch(0.42 0.08 8)",
+        "cssVar": "--soft (light pink sections)",
+        "tonalRamp": [
+          "oklch(0.15 0.045 8)",
+          "oklch(0.27 0.056 8)",
+          "oklch(0.39 0.066 8)",
+          "oklch(0.51 0.077 8)",
+          "oklch(0.63 0.073 8)",
+          "oklch(0.75 0.063 8)",
+          "oklch(0.86 0.053 8)",
+          "oklch(0.95 0.045 8)"
+        ]
+      },
+      "form-red": {
+        "role": "secondary",
+        "displayName": "Form-Number Red",
+        "canonical": "oklch(0.53 0.205 25)",
+        "cssVar": "--accent",
+        "night": "oklch(0.72 0.16 25)",
+        "tonalRamp": [
+          "oklch(0.15 0.116 25)",
+          "oklch(0.27 0.142 25)",
+          "oklch(0.39 0.169 25)",
+          "oklch(0.51 0.196 25)",
+          "oklch(0.63 0.187 25)",
+          "oklch(0.75 0.160 25)",
+          "oklch(0.86 0.136 25)",
+          "oklch(0.95 0.116 25)"
+        ]
+      },
+      "form-red-soft": {
+        "role": "secondary",
+        "displayName": "Form-Number Red, soft",
+        "canonical": "oklch(0.955 0.03 20)",
+        "cssVar": "--accent-soft",
+        "night": "oklch(0.31 0.08 22)",
+        "tonalRamp": [
+          "oklch(0.15 0.034 20)",
+          "oklch(0.27 0.042 20)",
+          "oklch(0.39 0.050 20)",
+          "oklch(0.51 0.057 20)",
+          "oklch(0.63 0.055 20)",
+          "oklch(0.75 0.047 20)",
+          "oklch(0.86 0.040 20)",
+          "oklch(0.95 0.034 20)"
+        ]
+      },
+      "form-red-line": {
+        "role": "secondary",
+        "displayName": "Form-Number Red, line",
+        "canonical": "oklch(0.82 0.09 22)",
+        "cssVar": "--accent-line",
+        "night": "oklch(0.47 0.12 24)",
+        "tonalRamp": [
+          "oklch(0.15 0.051 22)",
+          "oklch(0.27 0.063 22)",
+          "oklch(0.39 0.074 22)",
+          "oklch(0.51 0.086 22)",
+          "oklch(0.63 0.082 22)",
+          "oklch(0.75 0.070 22)",
+          "oklch(0.86 0.060 22)",
+          "oklch(0.95 0.051 22)"
+        ]
+      },
+      "ballpoint": {
+        "role": "secondary",
+        "displayName": "Ballpoint Blue",
+        "canonical": "oklch(0.47 0.2 266)",
+        "cssVar": "--ballpoint",
+        "night": "oklch(0.79 0.12 266)",
+        "tonalRamp": [
+          "oklch(0.15 0.113 266)",
+          "oklch(0.27 0.139 266)",
+          "oklch(0.39 0.165 266)",
+          "oklch(0.51 0.191 266)",
+          "oklch(0.63 0.183 266)",
+          "oklch(0.75 0.156 266)",
+          "oklch(0.86 0.132 266)",
+          "oklch(0.95 0.113 266)"
+        ]
+      },
+      "highlighter": {
+        "role": "tertiary",
+        "displayName": "Canary Highlighter",
+        "canonical": "oklch(0.9 0.15 97)",
+        "cssVar": "--mark",
+        "night": "oklch(0.88 0.15 97)",
+        "tonalRamp": [
+          "oklch(0.15 0.085 97)",
+          "oklch(0.27 0.104 97)",
+          "oklch(0.39 0.124 97)",
+          "oklch(0.51 0.143 97)",
+          "oklch(0.63 0.137 97)",
+          "oklch(0.75 0.117 97)",
+          "oklch(0.86 0.099 97)",
+          "oklch(0.95 0.085 97)"
+        ]
+      },
+      "highlighter-soft": {
+        "role": "tertiary",
+        "displayName": "Canary Highlighter, soft",
+        "canonical": "oklch(0.97 0.06 98)",
+        "cssVar": "--mark-soft",
+        "night": "oklch(0.37 0.07 97)",
+        "tonalRamp": [
+          "oklch(0.15 0.034 98)",
+          "oklch(0.27 0.042 98)",
+          "oklch(0.39 0.050 98)",
+          "oklch(0.51 0.057 98)",
+          "oklch(0.63 0.055 98)",
+          "oklch(0.75 0.047 98)",
+          "oklch(0.86 0.040 98)",
+          "oklch(0.95 0.034 98)"
+        ]
+      },
+      "green": {
+        "role": "neutral",
+        "displayName": "Resolved Green",
+        "canonical": "oklch(0.48 0.11 158)",
+        "cssVar": "--green",
+        "night": "oklch(0.8 0.12 158)",
+        "tonalRamp": [
+          "oklch(0.15 0.062 158)",
+          "oklch(0.27 0.076 158)",
+          "oklch(0.39 0.091 158)",
+          "oklch(0.51 0.105 158)",
+          "oklch(0.63 0.100 158)",
+          "oklch(0.75 0.086 158)",
+          "oklch(0.86 0.073 158)",
+          "oklch(0.95 0.062 158)"
+        ]
+      },
+      "amber": {
+        "role": "neutral",
+        "displayName": "Unsure Amber",
+        "canonical": "oklch(0.5 0.115 62)",
+        "cssVar": "--amber",
+        "night": "oklch(0.83 0.12 80)",
+        "tonalRamp": [
+          "oklch(0.15 0.065 62)",
+          "oklch(0.27 0.080 62)",
+          "oklch(0.39 0.095 62)",
+          "oklch(0.51 0.110 62)",
+          "oklch(0.63 0.105 62)",
+          "oklch(0.75 0.090 62)",
+          "oklch(0.86 0.076 62)",
+          "oklch(0.95 0.065 62)"
+        ]
+      },
+      "purple": {
+        "role": "neutral",
+        "displayName": "Superseded Purple",
+        "canonical": "oklch(0.48 0.17 300)",
+        "cssVar": "--purple",
+        "night": "oklch(0.8 0.12 300)",
+        "tonalRamp": [
+          "oklch(0.15 0.096 300)",
+          "oklch(0.27 0.118 300)",
+          "oklch(0.39 0.140 300)",
+          "oklch(0.51 0.163 300)",
+          "oklch(0.63 0.155 300)",
+          "oklch(0.75 0.133 300)",
+          "oklch(0.86 0.113 300)",
+          "oklch(0.95 0.096 300)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hero headline; refusal and closing statements at larger clamps with the same 820 weight."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Landing section headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Step names, abilities, refusal items, hero caption."
+      },
+      "lead": {
+        "displayName": "Lead",
+        "purpose": "Hero lead and section introductions, 44 to 58ch."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All running text and interface."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, step numbers, page references."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Measured results, counts and timings; always tabular numerals."
+      },
+      "typed": {
+        "displayName": "Typed",
+        "purpose": "A value typed into a form field, taken verbatim from a document."
+      },
+      "quoted": {
+        "displayName": "Quoted",
+        "purpose": "Sentences quoted verbatim from a document."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "Code, model names, stage technology and data-type tags."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-1",
+        "value": "0 1px 1px oklch(0.25 0.06 277 / 0.08), 0 0 0 1px oklch(0.25 0.06 277 / 0.05)",
+        "purpose": "Buttons, inputs, resting cards."
+      },
+      {
+        "name": "shadow-2",
+        "value": "0 1px 2px oklch(0.25 0.06 277 / 0.08), 0 12px 28px -16px oklch(0.25 0.06 277 / 0.3)",
+        "purpose": "Hovered buttons and sources, the current finding."
+      },
+      {
+        "name": "shadow-3",
+        "value": "0 2px 4px oklch(0.25 0.06 277 / 0.07), 0 30px 60px -24px oklch(0.25 0.06 277 / 0.38)",
+        "purpose": "Dialogs, menus, popovers, toasts, page sheets."
+      },
+      {
+        "name": "form-copy",
+        "value": "0 0 0 1px color-mix(in oklch, var(--ink) 14%, transparent), 0 1px 1px oklch(0.25 0.06 277 / 0.06), 0 18px 36px -22px oklch(0.25 0.06 277 / 0.42)",
+        "purpose": "Hero register copies."
+      },
+      {
+        "name": "landing-card",
+        "value": "0 0 0 1px color-mix(in oklch, var(--ink) 14%, transparent), 0 24px 48px -30px oklch(0.25 0.06 277 / 0.45)",
+        "purpose": "Case panel and page clips on the landing page."
+      },
+      {
+        "name": "sheen",
+        "value": "inset 0 1px 0 oklch(1 0 0 / 0.12)",
+        "purpose": "Top highlight on filled buttons; 0.06 at night."
+      },
+      {
+        "name": "night-band",
+        "value": "inset 0 10px 0 var(--band)",
+        "purpose": "At night, canary and pink sections become carbon paper with a 10px band of the copy colour."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "App transitions and progress."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Toasts, dialogs, link arrows."
+      },
+      {
+        "name": "fast",
+        "value": "120ms",
+        "purpose": "Hover fills and colour changes."
+      },
+      {
+        "name": "mid",
+        "value": "200ms",
+        "purpose": "Shadow changes, dialog pop."
+      },
+      {
+        "name": "slow",
+        "value": "340ms",
+        "purpose": "Larger state changes."
+      },
+      {
+        "name": "register-stack-fade",
+        "value": "0.2s power1.out",
+        "purpose": "Hero stack appears before copies travel."
+      },
+      {
+        "name": "register-arrival",
+        "value": "1.3s power3.out, stagger 0.1s, transform-origin 100% 100%",
+        "purpose": "Copies come into register from a fan."
+      },
+      {
+        "name": "register-sweep",
+        "value": "0.9s power2.inOut",
+        "purpose": "Red pencil line crosses the paper."
+      },
+      {
+        "name": "register-slip",
+        "value": "0.4s power2.out, stagger 0.12s",
+        "purpose": "Disagreeing values slip out of line."
+      },
+      {
+        "name": "register-ring",
+        "value": "0.55s power2.out, stagger 0.16s",
+        "purpose": "Red rings draw around disagreeing values."
+      },
+      {
+        "name": "register-caption",
+        "value": "0.6s expo.out, 10px rise",
+        "purpose": "Caption arrives."
+      },
+      {
+        "name": "register-hold",
+        "value": "4.2s",
+        "purpose": "Settled state; hover or focus pauses here."
+      },
+      {
+        "name": "register-exit",
+        "value": "0.45s power2.in, stagger 0.05s",
+        "purpose": "Copies lift away before the next finding."
+      },
+      {
+        "name": "scroll-fan",
+        "value": "--sep 0 to 1 via quickTo 0.5s power2.out; 30px x and 6px y per ply",
+        "purpose": "Above 1080px, scrolling the hero away fans the plies."
+      },
+      {
+        "name": "reveal-deal",
+        "value": "0.5s expo.out, 14px rise, stagger 0.05s",
+        "purpose": "Case pages deal in."
+      },
+      {
+        "name": "reveal-highlight",
+        "value": "0.7s power2.inOut clip-path wipe, stagger 0.25s",
+        "purpose": "Canary highlight crosses located sentences once."
+      },
+      {
+        "name": "reveal-press",
+        "value": "0.5s power1.out from 0.3 opacity and 2px blur, stagger 0.09s",
+        "purpose": "Pipeline steps press in once."
+      },
+      {
+        "name": "reveal-bars",
+        "value": "0.9s expo.out scaleX from 0, stagger 0.12s",
+        "purpose": "Proof bars grow once."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce",
+        "purpose": "Settled register and final states shown statically; CSS animation and transition off."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "480px"
+      },
+      {
+        "name": "small",
+        "value": "640px"
+      },
+      {
+        "name": "rail-bottom",
+        "value": "900px"
+      },
+      {
+        "name": "landing-stack",
+        "value": "1080px"
+      },
+      {
+        "name": "run-stack",
+        "value": "1100px"
+      },
+      {
+        "name": "rail-icons",
+        "value": "1250px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink-filled action, 42px; the big variant (50px, 7px radius) carries hero and closing calls to action.",
+      "html": "<button class=\"ds-btn\">Upload PDFs</button>",
+      "css": ":host{--ink:oklch(0.255 0.088 277);--body:oklch(0.37 0.072 277);--soft:oklch(0.455 0.055 277);--paper:oklch(0.995 0.004 255);--desk:oklch(0.966 0.008 262);--line:oklch(0.885 0.02 272);--edge:oklch(0.74 0.035 274);--hover:oklch(0.952 0.013 266);--accent:oklch(0.53 0.205 25);--accent-soft:oklch(0.955 0.03 20);--ballpoint:oklch(0.47 0.2 266);--mark:oklch(0.9 0.15 97);--canary:oklch(0.935 0.112 98);--pink:oklch(0.905 0.052 8);--ui:'Figtree Variable',Figtree,system-ui,sans-serif;--text:'Courier Prime','Courier New',monospace;--shade:0.25 0.06 277;font-family:var(--ui);color:var(--ink)} .ds-btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 16px;border:0;border-radius:5px;background:var(--ink);color:var(--paper);font:580 16px var(--ui);box-shadow:0 1px 1px oklch(var(--shade)/.08),0 0 0 1px oklch(var(--shade)/.05),inset 0 1px 0 oklch(1 0 0/.12);cursor:pointer;transition:background 120ms,box-shadow 200ms,transform 120ms}.ds-btn:hover{background:color-mix(in oklch,var(--ink) 86%,var(--paper));box-shadow:0 1px 2px oklch(var(--shade)/.08),0 12px 28px -16px oklch(var(--shade)/.3),inset 0 1px 0 oklch(1 0 0/.12)}.ds-btn:active{transform:translateY(.5px)} :focus-visible{outline:2px solid var(--ballpoint);outline-offset:2px}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Paper button with an inset line ring, for the secondary action.",
+      "html": "<button class=\"ds-btn-quiet\">Open the live example</button>",
+      "css": ":host{--ink:oklch(0.255 0.088 277);--body:oklch(0.37 0.072 277);--soft:oklch(0.455 0.055 277);--paper:oklch(0.995 0.004 255);--desk:oklch(0.966 0.008 262);--line:oklch(0.885 0.02 272);--edge:oklch(0.74 0.035 274);--hover:oklch(0.952 0.013 266);--accent:oklch(0.53 0.205 25);--accent-soft:oklch(0.955 0.03 20);--ballpoint:oklch(0.47 0.2 266);--mark:oklch(0.9 0.15 97);--canary:oklch(0.935 0.112 98);--pink:oklch(0.905 0.052 8);--ui:'Figtree Variable',Figtree,system-ui,sans-serif;--text:'Courier Prime','Courier New',monospace;--shade:0.25 0.06 277;font-family:var(--ui);color:var(--ink)} .ds-btn-quiet{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 16px;border:0;border-radius:5px;background:var(--paper);color:var(--ink);font:580 16px var(--ui);box-shadow:0 1px 1px oklch(var(--shade)/.08),inset 0 0 0 1px var(--line);cursor:pointer;transition:background 120ms,box-shadow 200ms}.ds-btn-quiet:hover{background:var(--hover);box-shadow:0 1px 1px oklch(var(--shade)/.08),inset 0 0 0 1px var(--edge)}.ds-btn-quiet:active{transform:translateY(.5px)} :focus-visible{outline:2px solid var(--ballpoint);outline-offset:2px}"
+    },
+    {
+      "name": "Ruled Navigation",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Landing header navigation drawn as the form's first row of ruled cells.",
+      "html": "<nav class=\"ds-ruled\"><a href=\"#\">Who it is for</a><a href=\"#\">How it works</a><a href=\"#\">Accuracy</a></nav>",
+      "css": ":host{--ink:oklch(0.255 0.088 277);--body:oklch(0.37 0.072 277);--soft:oklch(0.455 0.055 277);--paper:oklch(0.995 0.004 255);--desk:oklch(0.966 0.008 262);--line:oklch(0.885 0.02 272);--edge:oklch(0.74 0.035 274);--hover:oklch(0.952 0.013 266);--accent:oklch(0.53 0.205 25);--accent-soft:oklch(0.955 0.03 20);--ballpoint:oklch(0.47 0.2 266);--mark:oklch(0.9 0.15 97);--canary:oklch(0.935 0.112 98);--pink:oklch(0.905 0.052 8);--ui:'Figtree Variable',Figtree,system-ui,sans-serif;--text:'Courier Prime','Courier New',monospace;--shade:0.25 0.06 277;font-family:var(--ui);color:var(--ink)} .ds-ruled{display:inline-flex;box-shadow:inset 0 0 0 1px color-mix(in oklch,var(--ink) 22%,transparent);border-radius:2px;font-size:15px;color:var(--body);background:var(--desk)}.ds-ruled a{padding:7px 14px;text-decoration:none;color:inherit;font-weight:480;transition:background 120ms,color 120ms}.ds-ruled a+a{box-shadow:inset 1px 0 0 color-mix(in oklch,var(--ink) 22%,transparent)}.ds-ruled a:hover{background:var(--hover);color:var(--ink)} :focus-visible{outline:2px solid var(--ballpoint);outline-offset:2px}"
+    },
+    {
+      "name": "Form Copy Field",
+      "kind": "custom",
+      "refersTo": "form-copy",
+      "description": "Signature: one copy of the register with header, Courier quote and a field strip whose disagreeing value is ringed in red.",
+      "html": "<article class=\"ds-copy\"><header><b>Amendment 2</b><span>page 3</span></header><p class=\"ds-q\">The monthly rent shall be <mark>$10,750</mark> from 1 March.</p><div class=\"ds-field\"><span class=\"ds-label\"><em>Amendment 2</em>Monthly rent</span><span class=\"ds-val\"><output>$10,750</output><svg viewBox=\"0 0 120 40\" preserveAspectRatio=\"none\" aria-hidden=\"true\"><path pathLength=\"1\" d=\"M14 9C40 3 98 3 113 15c9 8-6 19-48 21C26 38 3 31 5 19 6 12 19 7 38 6\"/></svg></span></div></article>",
+      "css": ":host{--ink:oklch(0.255 0.088 277);--body:oklch(0.37 0.072 277);--soft:oklch(0.455 0.055 277);--paper:oklch(0.995 0.004 255);--desk:oklch(0.966 0.008 262);--line:oklch(0.885 0.02 272);--edge:oklch(0.74 0.035 274);--hover:oklch(0.952 0.013 266);--accent:oklch(0.53 0.205 25);--accent-soft:oklch(0.955 0.03 20);--ballpoint:oklch(0.47 0.2 266);--mark:oklch(0.9 0.15 97);--canary:oklch(0.935 0.112 98);--pink:oklch(0.905 0.052 8);--ui:'Figtree Variable',Figtree,system-ui,sans-serif;--text:'Courier Prime','Courier New',monospace;--shade:0.25 0.06 277;font-family:var(--ui);color:var(--ink)} .ds-copy{max-width:420px;padding:0 20px;border-radius:2px;background:var(--canary);box-shadow:0 0 0 1px color-mix(in oklch,var(--ink) 14%,transparent),0 1px 1px oklch(var(--shade)/.06),0 18px 36px -22px oklch(var(--shade)/.42)}.ds-copy header{display:flex;justify-content:space-between;padding:16px 0 12px;font-size:14px;border-bottom:1px solid color-mix(in oklch,var(--ink) 16%,transparent)}.ds-copy header b{font-weight:680}.ds-copy header span{color:oklch(0.42 0.075 72)}.ds-q{font:400 15px/1.55 var(--text);color:var(--body);margin:0;padding:12px 0}.ds-q mark{color:var(--ink);background:linear-gradient(transparent 14%,var(--mark) 14% 90%,transparent 90%)}.ds-field{display:grid;gap:6px;padding:18px 0 22px;border-top:1px solid color-mix(in oklch,var(--ink) 22%,transparent)}.ds-label{display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:oklch(0.42 0.075 72)}.ds-label em{font-style:normal;font-size:13px;font-weight:680;color:var(--ink)}.ds-val{position:relative;justify-self:start;left:16px;top:-4px}.ds-val output{font:700 19px var(--text);color:var(--ink)}.ds-val svg{position:absolute;left:-24px;top:-13px;width:calc(100% + 48px);height:calc(100% + 26px);overflow:visible}.ds-val path{fill:none;stroke:var(--accent);stroke-width:1.7;stroke-linecap:round}"
+    },
+    {
+      "name": "Finding Pager",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Square checkbox pager under the register; the current finding is filled in ink.",
+      "html": "<span class=\"ds-pick\" role=\"group\" aria-label=\"Findings\"><button aria-label=\"First\" aria-pressed=\"true\"></button><button aria-label=\"Second\" aria-pressed=\"false\"></button><button aria-label=\"Third\" aria-pressed=\"false\"></button></span>",
+      "css": ":host{--ink:oklch(0.255 0.088 277);--body:oklch(0.37 0.072 277);--soft:oklch(0.455 0.055 277);--paper:oklch(0.995 0.004 255);--desk:oklch(0.966 0.008 262);--line:oklch(0.885 0.02 272);--edge:oklch(0.74 0.035 274);--hover:oklch(0.952 0.013 266);--accent:oklch(0.53 0.205 25);--accent-soft:oklch(0.955 0.03 20);--ballpoint:oklch(0.47 0.2 266);--mark:oklch(0.9 0.15 97);--canary:oklch(0.935 0.112 98);--pink:oklch(0.905 0.052 8);--ui:'Figtree Variable',Figtree,system-ui,sans-serif;--text:'Courier Prime','Courier New',monospace;--shade:0.25 0.06 277;font-family:var(--ui);color:var(--ink)} .ds-pick{display:flex;gap:2px}.ds-pick button{width:28px;height:28px;border:0;background:none;display:grid;place-items:center;padding:0;cursor:pointer}.ds-pick button::before{content:'';width:13px;height:13px;border:1.5px solid var(--ink);border-radius:1px;transition:background 200ms cubic-bezier(.16,1,.3,1)}.ds-pick button[aria-pressed=true]::before{background:var(--ink)}.ds-pick button:hover::before{background:color-mix(in oklch,var(--ink) 25%,transparent)}.ds-pick button[aria-pressed=true]:hover::before{background:var(--ink)}.ds-pick button:active::before{background:var(--ink)} :focus-visible{outline:2px solid var(--ballpoint);outline-offset:2px}"
+    },
+    {
+      "name": "Refusal Item",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "A refused behaviour, marked with a form box crossed in red; sits on the pink copy.",
+      "html": "<ul class=\"ds-ref\"><li><h3>Leave the arithmetic to a model</h3><p>Amounts, dates and durations are compared by code.</p></li></ul>",
+      "css": ":host{--ink:oklch(0.255 0.088 277);--body:oklch(0.37 0.072 277);--soft:oklch(0.455 0.055 277);--paper:oklch(0.995 0.004 255);--desk:oklch(0.966 0.008 262);--line:oklch(0.885 0.02 272);--edge:oklch(0.74 0.035 274);--hover:oklch(0.952 0.013 266);--accent:oklch(0.53 0.205 25);--accent-soft:oklch(0.955 0.03 20);--ballpoint:oklch(0.47 0.2 266);--mark:oklch(0.9 0.15 97);--canary:oklch(0.935 0.112 98);--pink:oklch(0.905 0.052 8);--ui:'Figtree Variable',Figtree,system-ui,sans-serif;--text:'Courier Prime','Courier New',monospace;--shade:0.25 0.06 277;font-family:var(--ui);color:var(--ink)} .ds-ref{list-style:none;margin:0;padding:0 16px;background:var(--pink)}.ds-ref li{display:grid;grid-template-columns:28px 1fr;gap:4px 14px;padding:22px 0 24px;border-top:1px solid color-mix(in oklch,var(--ink) 22%,transparent)}.ds-ref li::before{content:'';grid-row:1/3;width:16px;height:16px;margin-top:6px;border:1.5px solid var(--ink);border-radius:1px;background:linear-gradient(45deg,transparent 45%,var(--accent) 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,var(--accent) 45% 55%,transparent 55%)}.ds-ref h3{margin:0;font-size:21px;line-height:1.25;letter-spacing:-.018em;font-weight:720}.ds-ref p{margin:0;color:var(--body)}"
+    },
+    {
+      "name": "Page Clip",
+      "kind": "card",
+      "refersTo": "page-clip",
+      "description": "A cropped original page with the located sentence lit in canary and underlined in red, and the typed value below.",
+      "html": "<figure class=\"ds-clip\"><figcaption><b>Lease agreement</b><span>page 2</span></figcaption><div class=\"ds-view\"><p>Tenant shall pay monthly rent of <span class=\"ds-lit\">$8,400 payable in advance</span> on the first day.</p></div><div class=\"ds-cv\"><span>Monthly rent</span><output>$8,400</output></div></figure>",
+      "css": ":host{--ink:oklch(0.255 0.088 277);--body:oklch(0.37 0.072 277);--soft:oklch(0.455 0.055 277);--paper:oklch(0.995 0.004 255);--desk:oklch(0.966 0.008 262);--line:oklch(0.885 0.02 272);--edge:oklch(0.74 0.035 274);--hover:oklch(0.952 0.013 266);--accent:oklch(0.53 0.205 25);--accent-soft:oklch(0.955 0.03 20);--ballpoint:oklch(0.47 0.2 266);--mark:oklch(0.9 0.15 97);--canary:oklch(0.935 0.112 98);--pink:oklch(0.905 0.052 8);--ui:'Figtree Variable',Figtree,system-ui,sans-serif;--text:'Courier Prime','Courier New',monospace;--shade:0.25 0.06 277;font-family:var(--ui);color:var(--ink)} .ds-clip{margin:0;max-width:380px;background:var(--paper);border-radius:2px;box-shadow:0 0 0 1px color-mix(in oklch,var(--ink) 15%,transparent),0 24px 48px -30px oklch(var(--shade)/.5)}.ds-clip figcaption{display:flex;justify-content:space-between;padding:12px 16px;font-size:14px;border-bottom:1px solid color-mix(in oklch,var(--ink) 14%,transparent)}.ds-clip figcaption b{font-weight:680}.ds-clip figcaption span{color:var(--soft)}.ds-view{background:#fff;padding:20px 16px;font:14px/1.6 Georgia,serif;color:#222}.ds-view p{margin:0}.ds-lit{background:oklch(0.9 0.15 97/.55);mix-blend-mode:multiply;box-shadow:0 2px 0 oklch(0.55 0.205 25/.9)}.ds-cv{display:flex;justify-content:space-between;align-items:baseline;padding:14px 16px;border-top:1px solid color-mix(in oklch,var(--ink) 14%,transparent)}.ds-cv span{font-size:13px;font-weight:600;color:var(--soft)}.ds-cv output{font:700 17px var(--text)}"
+    },
+    {
+      "name": "Kind Chip",
+      "kind": "chip",
+      "refersTo": "kind-chip-disagree",
+      "description": "Pill naming a finding's kind, coloured by meaning; red only for contradictions, differing numbers and critical.",
+      "html": "<span class=\"ds-chip\" data-kind=\"numbers\">Numbers differ</span> <span class=\"ds-chip\">Context</span>",
+      "css": ":host{--ink:oklch(0.255 0.088 277);--body:oklch(0.37 0.072 277);--soft:oklch(0.455 0.055 277);--paper:oklch(0.995 0.004 255);--desk:oklch(0.966 0.008 262);--line:oklch(0.885 0.02 272);--edge:oklch(0.74 0.035 274);--hover:oklch(0.952 0.013 266);--accent:oklch(0.53 0.205 25);--accent-soft:oklch(0.955 0.03 20);--ballpoint:oklch(0.47 0.2 266);--mark:oklch(0.9 0.15 97);--canary:oklch(0.935 0.112 98);--pink:oklch(0.905 0.052 8);--ui:'Figtree Variable',Figtree,system-ui,sans-serif;--text:'Courier Prime','Courier New',monospace;--shade:0.25 0.06 277;font-family:var(--ui);color:var(--ink)} .ds-chip{display:inline-block;font:580 12px var(--ui);border-radius:99px;padding:2px 9px;background:oklch(0.94 0.01 268);color:var(--soft);white-space:nowrap;box-shadow:inset 0 0 0 1px color-mix(in oklch,currentColor 14%,transparent)}.ds-chip[data-kind=numbers]{background:var(--accent-soft);color:var(--accent)}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "",
+      "description": "Textarea on paper with a line border; focus shows the ballpoint ring.",
+      "html": "<textarea class=\"ds-input\" rows=\"3\" placeholder=\"Paste text to check against the set\"></textarea>",
+      "css": ":host{--ink:oklch(0.255 0.088 277);--body:oklch(0.37 0.072 277);--soft:oklch(0.455 0.055 277);--paper:oklch(0.995 0.004 255);--desk:oklch(0.966 0.008 262);--line:oklch(0.885 0.02 272);--edge:oklch(0.74 0.035 274);--hover:oklch(0.952 0.013 266);--accent:oklch(0.53 0.205 25);--accent-soft:oklch(0.955 0.03 20);--ballpoint:oklch(0.47 0.2 266);--mark:oklch(0.9 0.15 97);--canary:oklch(0.935 0.112 98);--pink:oklch(0.905 0.052 8);--ui:'Figtree Variable',Figtree,system-ui,sans-serif;--text:'Courier Prime','Courier New',monospace;--shade:0.25 0.06 277;font-family:var(--ui);color:var(--ink)} .ds-input{font:16px/1.55 var(--ui);width:100%;max-width:420px;border:1px solid var(--line);border-radius:7px;padding:11px 13px;background:var(--paper);color:var(--ink);box-shadow:0 1px 1px oklch(var(--shade)/.08),0 0 0 1px oklch(var(--shade)/.05);caret-color:var(--ballpoint);transition:border-color 120ms}.ds-input::placeholder{color:var(--soft)}.ds-input:hover{border-color:var(--edge)}.ds-input:focus{border-color:var(--edge)}.ds-input:focus-visible{outline:2px solid var(--ballpoint);outline-offset:0}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Carbonless Form",
+    "overview": "OddClause is drawn as a multi-part business form: a cool white original, a canary copy, a pink copy, and the dark carbon interleaf between them. Every document in a set is one copy of the same form, so the whole interface asks one question a clerk would ask of a pad of carbon copies: do the copies still say the same thing? Text is carbon transfer ink, a blue-violet near-black. The visitor writes in ballpoint blue. Red is the form number printed in the corner, and in this system it appears only where copies disagree.\n\nThe landing page is the form itself. Each section is one copy (white, canary, pink, or the carbon interleaf, with a desk-grey back page for fine print), and sections join on a micro-perforated edge. The hero is a register of real findings: the copies slide into register, a red pencil line sweeps across them, any value that disagrees slips out of line and gets a hand-drawn red ring. The app screens use the same paper, inks, type and small radii in a quieter working layout, with the copy colours held back for the landing page.\n\nPrinted matter (headings, labels, interface, measurements) is Figtree. Anything typed into a form or quoted verbatim from a document is Courier Prime. That split is the main typographic idea and it is never blurred.",
+    "keyCharacteristics": [
+      "Paper grounds in three copy colours plus one carbon section; no decorative gradients.",
+      "One ink family (blue-violet) carrying every text step; secondary text on a coloured copy is a dark shade of that copy.",
+      "Red reserved for disagreement and the logo's slipped line; ballpoint blue for the visitor's own marks; canary highlighter for found text.",
+      "Figtree for print, Courier Prime only for verbatim document values and quotes, JetBrains Mono for technical labels.",
+      "Square-cut paper: 1 to 2px on sheets and boxes, 3 to 12px on controls, pills only for chips, meters and tracks.",
+      "Soft, low, negatively spread shadows under sheets; motion only on the landing page, settled statically under reduced motion."
+    ],
+    "rules": [
+      {
+        "name": "The Disagreement Rule",
+        "body": "Red marks only a place where copies disagree, plus the logo's slipped line. If removing the red would not hide a conflict, it should not be red.",
+        "section": "colors"
+      },
+      {
+        "name": "The Same-Hue Shade Rule",
+        "body": "Secondary text on a coloured copy is a dark shade of that copy's hue, never a neutral grey.",
+        "section": "colors"
+      },
+      {
+        "name": "The Written-Not-Printed Red Rule",
+        "body": "On the pink copy red is drawn (rings, X boxes), not set as text; red words sit on white, desk or carbon grounds where they clear AA.",
+        "section": "colors"
+      },
+      {
+        "name": "The Typewriter Rule",
+        "body": "Courier Prime is only for words that came out of a document. A number the system measured is printed, so it is Figtree with tabular numerals.",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "**Do** set every text pair to at least AA; on canary and pink use the copy's own dark shade (oklch(0.42 0.075 72), oklch(0.42 0.08 8)) for secondary text.",
+      "**Do** keep red for disagreement: rings, the sweep, refusal X boxes, critical markers, \"Numbers differ\" wording and the logo's slipped line.",
+      "**Do** use ballpoint blue (oklch(0.47 0.2 266)) for focus, caret and the visitor's own active marks.",
+      "**Do** set verbatim document values and quotes in Courier Prime with 0 tracking, and every measured number in Figtree with tabular numerals.",
+      "**Do** cut sheets square (1 to 2px) and join landing sections with the perforated edge.",
+      "**Do** scope landing styles under `.land` so its generic class names never reach the app.",
+      "**Do** self-host every font; the CSP allows no external font or script hosts.",
+      "**Do** give every animated element a settled static state for reduced motion."
+    ],
+    "donts": [
+      "**Don't** use red for status, decoration, progress or emphasis that is not a disagreement.",
+      "**Don't** set Courier Prime on measurements, counts, headings or interface labels.",
+      "**Don't** use neutral grey for secondary text on a coloured copy.",
+      "**Don't** set red text on the pink copy; draw it instead.",
+      "**Don't** round sheets and cards like app cards (no 12px-plus radius on paper), and don't use pills outside chips, meters, badges and tracks.",
+      "**Don't** use glows, decorative gradient fills or hard offset shadows; paper shadows are soft and fall downward.",
+      "**Don't** bring GSAP or scroll-driven motion into the app screens; they move with short CSS transitions and keyframes only.",
+      "**Don't** let the hero copies turn dark at night; they stay paper with dark ink."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "ec6f4c7429004157b9357ae646c6378ba88667f69797faf90ad68d22b386acb9"
+  }
+}

@@ -9,3 +9,7 @@ __pycache__/
 .env
 venv-train/
 providers.json
+
+# design tooling scratch
+.taste-skill/
+.impeccable/review/
