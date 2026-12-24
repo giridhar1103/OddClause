@@ -3,7 +3,7 @@ import type { Allowance } from "./api";
 
 const left = (x: { used: number; limit: number }) => Math.max(0, x.limit - x.used);
 /** What this visitor can still do today. */
-export function Meter({ a }: { a?: Allowance }) {
+export function Meter({ a, plain }: { a?: Allowance; plain?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -18,7 +18,7 @@ export function Meter({ a }: { a?: Allowance }) {
   return (
     <div className="meter" ref={ref}>
       <button aria-expanded={open} onClick={() => setOpen(!open)} data-low={share > 0.8 || !left(a.questions)}>
-        <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden><circle cx="10" cy="10" r="8" /><circle cx="10" cy="10" r="8" pathLength="100" strokeDasharray={`${Math.min(100, share * 100)} 100`} /></svg>
+        {!plain && <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden><circle cx="10" cy="10" r="8" /><circle cx="10" cy="10" r="8" pathLength="100" strokeDasharray={`${Math.min(100, share * 100)} 100`} /></svg>}
         <span>{left(a.questions)}<i> of {a.questions.limit} actions</i> left</span>
       </button>
       {open && (

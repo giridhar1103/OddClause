@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { api, type Evals, type RetrievalRow } from "./api";
-import { Bar } from "./Home";
 import { Footer, Header } from "./Shell";
 import { readPrefs } from "./store";
 
@@ -333,4 +332,8 @@ function RealContracts({ r }: { r: NonNullable<Evals["realsets"]> }) {
       <button className="link" onClick={() => setAll(!all)}>{all ? "Show discordant and missed only" : `Show all ${r.rows.length}`}</button>
     </section>
   );
+}
+
+export function Bar({ label, value, strong }: { label: string; value: number; strong?: boolean }) {
+  return <span className={`bar-row ${strong ? "strong" : ""}`}><span>{label}</span><span className="track"><span style={{ width: `${value}%` }} /></span><b>{Math.round(value)}%</b></span>;
 }
