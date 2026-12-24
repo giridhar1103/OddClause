@@ -1,104 +1,123 @@
-/* Design tokens. Every colour is OKLCH so steps are even in both themes.
-   Graphite neutrals, white paper, and one red that only marks where something disagrees. */
+/* Design tokens. The world is a carbonless multi-part form: a cool white original, canary and pink copies, the dark
+   carbon interleaf, carbon transfer ink for text, ballpoint blue for what the visitor does, and form-number red only where
+   copies disagree. Every colour is OKLCH so steps stay even in both themes. */
 :root {
-  /* neutrals */
-  --paper: oklch(1 0 0);
-  --desk: oklch(0.975 0.003 265);
-  --well: oklch(0.93 0.007 265);
-  --line: oklch(0.912 0.006 265);
-  --edge: oklch(0.8 0.01 265);
-  --ink: oklch(0.2 0.014 265);
-  --body: oklch(0.37 0.014 265);
-  --soft: oklch(0.5 0.013 265);
-  --hover: oklch(0.958 0.005 265);
-  --on-ink: oklch(1 0 0);
+  /* the copies */
+  --copy-white: oklch(0.995 0.004 255);
+  --copy-canary: oklch(0.935 0.112 98);
+  --copy-pink: oklch(0.905 0.052 8);
+  --carbon: oklch(0.215 0.052 278);
+  --on-carbon: oklch(0.955 0.016 275);
+  --on-carbon-soft: oklch(0.8 0.04 276);
 
-  /* the accent: a redline, used for conflicts, the brand and the step in progress */
-  --accent: oklch(0.55 0.2 27);
-  --accent-soft: oklch(0.962 0.024 27);
-  --on-accent: oklch(1 0 0);
-  --accent-line: oklch(0.85 0.08 27);
+  /* neutrals, tinted toward the carbon ink */
+  --paper: var(--copy-white);
+  --desk: oklch(0.966 0.008 262);
+  --well: oklch(0.925 0.013 268);
+  --line: oklch(0.885 0.02 272);
+  --edge: oklch(0.74 0.035 274);
+  --ink: oklch(0.255 0.088 277);
+  --body: oklch(0.37 0.072 277);
+  --soft: oklch(0.455 0.055 277);
+  --hover: oklch(0.952 0.013 266);
+  --on-ink: oklch(0.995 0.004 255);
 
-  /* meanings, all near one lightness so none outshouts the red */
+  /* form-number red: only where the copies disagree, and the brand mark */
+  --accent: oklch(0.53 0.205 25);
+  --accent-soft: oklch(0.955 0.03 20);
+  --on-accent: oklch(0.995 0.004 255);
+  --accent-line: oklch(0.82 0.09 22);
+
+  /* ballpoint blue: what the visitor writes, selects and focuses */
+  --ballpoint: oklch(0.47 0.2 266);
+
+  /* meanings, held near one lightness so none outshouts the red */
   --red: var(--accent);
-  --green: oklch(0.5 0.11 155);
-  --amber: oklch(0.52 0.115 62);
-  --purple: oklch(0.5 0.17 292);
-  --blue: oklch(0.52 0.17 258);
+  --green: oklch(0.48 0.11 158);
+  --amber: oklch(0.5 0.115 62);
+  --purple: oklch(0.48 0.17 300);
+  --blue: var(--ballpoint);
   --gray: var(--soft);
   --red-bg: var(--accent-soft);
-  --green-bg: oklch(0.955 0.035 155);
-  --amber-bg: oklch(0.958 0.042 78);
-  --purple-bg: oklch(0.955 0.03 292);
-  --blue-bg: oklch(0.952 0.028 258);
-  --gray-bg: oklch(0.945 0.005 265);
+  --green-bg: oklch(0.952 0.035 158);
+  --amber-bg: oklch(0.955 0.045 85);
+  --purple-bg: oklch(0.952 0.03 300);
+  --blue-bg: oklch(0.95 0.03 266);
+  --gray-bg: oklch(0.94 0.01 268);
   --bad: var(--red);
 
-  /* highlighter: only for found text and the reading beam */
-  --mark: oklch(0.9 0.155 98);
-  --mark-soft: oklch(0.972 0.06 98);
+  /* highlighter: canary, only for found text and the reading beam */
+  --mark: oklch(0.9 0.15 97);
+  --mark-soft: oklch(0.97 0.06 98);
 
   /* colours drawn on page images, which stay white in both themes */
-  --pg-red: 0.56 0.2 27; --pg-green: 0.5 0.11 155; --pg-amber: 0.56 0.13 62; --pg-purple: 0.5 0.17 292;
-  --pg-blue: 0.55 0.17 258; --pg-gray: 0.5 0.013 265; --pg-hit: 0.88 0.16 98; --pg-ink: 0.2 0.014 265;
+  --pg-red: 0.55 0.205 25; --pg-green: 0.5 0.11 158; --pg-amber: 0.56 0.13 62; --pg-purple: 0.5 0.17 300;
+  --pg-blue: 0.5 0.2 266; --pg-gray: 0.5 0.03 275; --pg-hit: 0.88 0.16 97; --pg-ink: 0.255 0.088 277;
 
-  /* type */
-  --ui: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --text: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+  /* type: everything printed on the form is Figtree; anything typed into it, quoted from a document, is Courier Prime */
+  --ui: "Figtree Variable", "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text: "Courier Prime", "Courier New", ui-monospace, monospace;
   --mono: "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
 
-  /* shape */
-  --r-1: 6px; --r-2: 8px; --r-3: 12px; --r-4: 16px; --r-5: 22px;
-  --shade: 0.2 0.03 265;
-  --shadow-1: 0 1px 2px oklch(var(--shade) / 0.07), 0 0 0 1px oklch(var(--shade) / 0.035);
-  --shadow-2: 0 1px 2px oklch(var(--shade) / 0.06), 0 10px 28px -14px oklch(var(--shade) / 0.22);
-  --shadow-3: 0 2px 6px oklch(var(--shade) / 0.06), 0 28px 60px -20px oklch(var(--shade) / 0.34);
+  /* shape: forms are cut square, so radii stay small */
+  --r-1: 3px; --r-2: 5px; --r-3: 7px; --r-4: 10px; --r-5: 12px;
+  --shade: 0.25 0.06 277;
+  --shadow-1: 0 1px 1px oklch(var(--shade) / 0.08), 0 0 0 1px oklch(var(--shade) / 0.05);
+  --shadow-2: 0 1px 2px oklch(var(--shade) / 0.08), 0 12px 28px -16px oklch(var(--shade) / 0.3);
+  --shadow-3: 0 2px 4px oklch(var(--shade) / 0.07), 0 30px 60px -24px oklch(var(--shade) / 0.38);
   --lift: var(--shadow-2);
-  --sheen: inset 0 1px 0 oklch(1 0 0 / 0.14);
+  --sheen: inset 0 1px 0 oklch(1 0 0 / 0.12);
 
   /* motion */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --fast: 120ms; --mid: 200ms; --slow: 340ms;
 
-  --focus: var(--blue);
+  --focus: var(--ballpoint);
   color-scheme: light;
 }
 
+/* Night is the carbon sheet itself: the copies become tinted carbon, ink turns to the pale transfer. */
 :root[data-theme="dark"], .night {
-  --paper: oklch(0.212 0.009 265);
-  --desk: oklch(0.17 0.008 265);
-  --well: oklch(0.145 0.007 265);
-  --line: oklch(0.3 0.011 265);
-  --edge: oklch(0.44 0.013 265);
-  --ink: oklch(0.965 0.004 265);
-  --body: oklch(0.85 0.008 265);
-  --soft: oklch(0.71 0.011 265);
-  --hover: oklch(0.255 0.01 265);
-  --on-ink: oklch(0.18 0.01 265);
+  --copy-white: oklch(0.235 0.048 278);
+  /* at night the coloured copies are still paper: they show as bands and as the hero's copies */
+  --copy-canary: oklch(0.88 0.13 97);
+  --copy-pink: oklch(0.84 0.075 8);
+  --carbon: oklch(0.165 0.04 278);
 
-  --accent: oklch(0.72 0.16 27);
-  --accent-soft: oklch(0.3 0.075 27);
-  --accent-line: oklch(0.45 0.12 27);
-  --on-accent: oklch(0.17 0.01 265);
+  --paper: var(--copy-white);
+  --desk: oklch(0.19 0.042 278);
+  --well: oklch(0.16 0.036 278);
+  --line: oklch(0.335 0.048 278);
+  --edge: oklch(0.47 0.05 278);
+  --ink: oklch(0.965 0.012 272);
+  --body: oklch(0.87 0.026 273);
+  --soft: oklch(0.76 0.032 275);
+  --hover: oklch(0.275 0.05 278);
+  --on-ink: oklch(0.2 0.045 278);
 
-  --green: oklch(0.79 0.12 155);
-  --amber: oklch(0.82 0.12 78);
-  --purple: oklch(0.79 0.12 292);
-  --blue: oklch(0.77 0.12 258);
-  --green-bg: oklch(0.3 0.055 155);
-  --amber-bg: oklch(0.31 0.055 70);
-  --purple-bg: oklch(0.3 0.075 292);
-  --blue-bg: oklch(0.3 0.07 258);
-  --gray-bg: oklch(0.275 0.009 265);
+  --accent: oklch(0.72 0.16 25);
+  --accent-soft: oklch(0.31 0.08 22);
+  --accent-line: oklch(0.47 0.12 24);
+  --on-accent: oklch(0.18 0.04 278);
+  --ballpoint: oklch(0.79 0.12 266);
 
-  --mark: oklch(0.88 0.15 98);
-  --mark-soft: oklch(0.36 0.07 98);
+  --green: oklch(0.8 0.12 158);
+  --amber: oklch(0.83 0.12 80);
+  --purple: oklch(0.8 0.12 300);
+  --green-bg: oklch(0.3 0.055 158);
+  --amber-bg: oklch(0.31 0.055 75);
+  --purple-bg: oklch(0.3 0.075 300);
+  --blue-bg: oklch(0.31 0.075 266);
+  --gray-bg: oklch(0.28 0.04 278);
+
+  --mark: oklch(0.88 0.15 97);
+  --mark-soft: oklch(0.37 0.07 97);
 
   --shade: 0 0 0;
   --shadow-1: 0 1px 2px oklch(0 0 0 / 0.4), 0 0 0 1px oklch(1 0 0 / 0.04);
   --shadow-2: 0 1px 2px oklch(0 0 0 / 0.4), 0 14px 34px -14px oklch(0 0 0 / 0.7);
   --shadow-3: 0 2px 8px oklch(0 0 0 / 0.4), 0 30px 64px -18px oklch(0 0 0 / 0.8);
-  --sheen: inset 0 1px 0 oklch(1 0 0 / 0.5);
+  --sheen: inset 0 1px 0 oklch(1 0 0 / 0.06);
   color-scheme: dark;
 }

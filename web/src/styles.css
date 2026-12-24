@@ -1,13 +1,15 @@
 :where(:root[data-theme="dark"]) mark:not([data-mark]) { color: oklch(0.2 0.014 265); }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-body { overflow-x: clip; margin: 0; background: var(--desk); color: var(--ink); font: 400 16px/1.55 var(--ui); letter-spacing: -0.011em; font-feature-settings: "cv11", "ss01"; }
-h1, h2, h3, h4 { font-weight: 620; letter-spacing: -0.022em; text-wrap: balance; }
+body { overflow-x: clip; margin: 0; background: var(--desk); color: var(--ink); font: 400 16px/1.55 var(--ui); letter-spacing: -0.004em; }
+h1, h2, h3, h4 { font-weight: 680; letter-spacing: -0.022em; text-wrap: balance; }
 h1, h2, h3, p, ul, ol, dl, dd, figure, blockquote { margin: 0; }
 p { text-wrap: pretty; }
 ul, ol { padding: 0; list-style: none; }
 [hidden] { display: none !important; }
-::selection { background: color-mix(in oklch, var(--blue) 24%, transparent); }
+::selection { background: color-mix(in oklch, var(--mark) 70%, transparent); color: oklch(0.255 0.088 277); }
+::-webkit-scrollbar-thumb { background: var(--edge); border-radius: 99px; border: 3px solid var(--desk); } ::-webkit-scrollbar { width: 12px; height: 12px; background: var(--desk); }
+html { scrollbar-color: var(--edge) var(--desk); caret-color: var(--ballpoint); }
 a { color: inherit; text-decoration-color: var(--edge); text-underline-offset: 3px; transition: text-decoration-color var(--fast); }
 a:hover { text-decoration-color: currentColor; }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
@@ -37,16 +39,17 @@ code, .code { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0; }
 .button.big { min-height: 50px; padding: 0 22px; font-size: 1.0625rem; border-radius: var(--r-3); }
 
 .top { display: flex; align-items: center; gap: 28px; max-width: 1240px; margin: 0 auto; padding: 12px 24px; min-height: 64px; position: sticky; top: 0; z-index: 30; }
-.top::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: color-mix(in oklch, var(--desk) 80%, transparent);
-  backdrop-filter: blur(14px) saturate(1.5); -webkit-backdrop-filter: blur(14px) saturate(1.5); border-bottom: 1px solid color-mix(in oklch, var(--line) 75%, transparent); }
+.top::before { content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: var(--desk); border-bottom: 1px solid var(--line); }
 .top nav { display: flex; gap: 4px; font-size: 0.9375rem; margin-right: auto; color: var(--body); margin-left: 8px; }
+/* on the front page the navigation is the form's first row of ruled cells */
+.top.ruled nav { gap: 0; box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 22%, transparent); border-radius: 2px; }
+.top.ruled nav > * { border-radius: 0; padding: 7px 14px; } .top.ruled nav > * + * { box-shadow: inset 1px 0 0 color-mix(in oklch, var(--ink) 22%, transparent); }
 .top nav a, .top nav .link { text-decoration: none; padding: 7px 11px; border-radius: var(--r-2); font-weight: 480; transition: background var(--fast), color var(--fast); }
 .top nav a:hover, .top nav .link:hover { background: var(--hover); color: var(--ink); }
-.logo { display: inline-flex; align-items: center; gap: 9px; font-weight: 680; font-size: 1.1875rem; letter-spacing: -0.035em; text-decoration: none; color: var(--ink); white-space: nowrap; }
+.logo { display: inline-flex; align-items: center; gap: 9px; font-weight: 760; font-size: 1.1875rem; letter-spacing: -0.03em; text-decoration: none; color: var(--ink); white-space: nowrap; }
 .logo svg { width: 24px; height: 24px; flex: none; display: block; }
-.logo svg rect { fill: var(--ink); } .logo svg .lines { stroke: var(--on-ink); opacity: 0.5; } .logo svg .odd { stroke: oklch(var(--pg-red)); }
-:root[data-theme="dark"] .logo svg .odd, .night .logo svg .odd { stroke: oklch(0.6 0.2 27); }
-.logo mark { background: none; padding: 0; margin: 0; color: var(--accent); }
+.logo svg rect { stroke: var(--ink); stroke-width: 1.6; } .logo svg .back { fill: oklch(0.935 0.112 98); } .logo svg .front { fill: oklch(0.995 0.004 255); }
+.logo svg path { stroke-width: 2.2; stroke-linecap: round; } .logo svg .lines { stroke: oklch(0.255 0.088 277); } .logo svg .odd { stroke: oklch(0.55 0.205 25); }
 main { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
 h2 { font-size: 1.375rem; line-height: 1.25; letter-spacing: -0.022em; font-weight: 620; margin-bottom: 16px; }
 h3 { font-size: 1rem; font-weight: 600; letter-spacing: -0.012em; }
@@ -89,6 +92,12 @@ dialog h2 { padding-right: 36px; }
 .wide { overflow-x: auto; }
 .matrix { min-width: 720px; background: var(--paper); font-size: 0.875rem; border-radius: var(--r-3); box-shadow: var(--shadow-1); overflow: hidden; }
 .matrix th, .matrix td { padding: 10px 12px; }
+/* the row label stays in view while a wide table scrolls sideways */
+.wide table { overflow: clip; }
+/* a column scrolling under the pinned one fades out against its edge instead of showing as a stray fragment */
+.wide table tr > :first-child::after { content: ""; position: absolute; top: 0; bottom: 0; right: -40px; width: 40px; pointer-events: none;
+  background: linear-gradient(to right, var(--paper) 50%, color-mix(in oklch, var(--paper) 0%, transparent)); }
+.wide table tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--paper); box-shadow: 1px 0 0 var(--line); }
 .matrix tbody th { color: var(--ink); font-weight: 550; }
 .matrix td { background: color-mix(in oklch, var(--blue) calc(var(--heat, 0) * 26%), var(--paper)); font-variant-numeric: tabular-nums; }
 .matrix td[data-live="true"] { outline: 2px solid var(--ink); outline-offset: -2px; font-weight: 640; }

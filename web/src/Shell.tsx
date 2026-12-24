@@ -6,8 +6,13 @@ import { BRAND } from "./brand";
 export function Logo() {
   return (
     <a className="logo" href="#/" aria-label={`${BRAND.name} home`}>
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" /><path className="lines" d="M8.5 9.5h15M8.5 22.5h9" strokeWidth="2.4" strokeLinecap="round" /><path className="odd" d="M8.5 16h3.5l2.2-3 2.8 6 2.8-6 2.2 3h2.5" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      <span><mark>{BRAND.first}</mark>{BRAND.second}</span>
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <rect className="back" x="8.5" y="8.5" width="21" height="21" rx="2.5" />
+        <rect className="front" x="2.5" y="2.5" width="21" height="21" rx="2.5" />
+        <path className="lines" d="M7.5 9.5h11M7.5 14h11" />
+        <path className="odd" d="M10.5 18.5h11" />
+      </svg>
+      <span>{BRAND.name}</span>
     </a>
   );
 }
@@ -20,10 +25,10 @@ function go(id: string) {
   window.setTimeout(() => document.getElementById(id)?.scrollIntoView(), 700);
 }
 
-export function Header({ children }: { children?: ReactNode }) {
+export function Header({ children, ruled }: { children?: ReactNode; ruled?: boolean }) {
   const [connect, setConnect] = useState(false);
   return (
-    <header className="top">
+    <header className={ruled ? "top ruled" : "top"}>
       <Logo />
       <nav>
         {[["who", "Who it's for"], ["how", "How it works"], ["features", "Features"]].map(([id, name]) => <button key={id} className="link wide-only" onClick={() => go(id)}>{name}</button>)}
