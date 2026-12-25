@@ -51,10 +51,8 @@
   /* The copies sit in register: one left edge, labels in one column. Only a value that disagrees is out of line. */
   .ply:not(:first-child) .form-copy > header, .ply:not(:first-child) .quoted { visibility: hidden; }
   /* the resting offset lives in left/top, which GSAP never reads, so its x/y can carry the value into and out of line */
-  .ply:nth-child(2) .value { --dx: 16px; --dy: -4px; } .ply:nth-child(3) .value { --dx: -8px; --dy: 4px; }
+  .ply:nth-child(2) .value { --dx: 16px; --dy: -4px; } .ply:nth-child(3) .value { --dx: 10px; --dy: 4px; }
   .value[data-slip] { left: var(--dx); top: var(--dy); }
-  /* the pink value slips left, so its ring is drawn tighter on that side to stay on the paper */
-  .ply:nth-child(3) .ring { left: -9px; width: calc(100% + 33px); }
 .form-copy { height: var(--sheet-h); display: grid; grid-template-rows: auto 1fr var(--peek); padding: 0 20px; border-radius: 2px;
   background: var(--copy-white); box-shadow: 0 0 0 1px color-mix(in oklch, var(--ink) 14%, transparent), 0 1px 1px oklch(var(--shade) / 0.06), 0 18px 36px -22px oklch(var(--shade) / 0.42); }
 .form-copy[data-copy="canary"] { background: var(--copy-canary); } .form-copy[data-copy="pink"] { background: var(--copy-pink); }
@@ -197,7 +195,7 @@
   .part-in { padding: 64px 16px; }
   .register { --sheet-h: 214px; --peek: 60px; --fan: 10px; }
   .form-copy { padding: 0 14px; }
-  .field .typed { font-size: 1rem; } .ring { left: -14px; width: calc(100% + 28px); } .ply:nth-child(3) .ring { left: -3px; width: calc(100% + 20px); } .form-copy .quoted { -webkit-line-clamp: 3; }
+  .field .typed { font-size: 1rem; } .ring { left: -14px; width: calc(100% + 28px); } .form-copy .quoted { -webkit-line-clamp: 3; }
   .drop .button { width: 100%; } .caption strong { font-size: 1.1875rem; }
   .cases > ul { grid-template-columns: minmax(0, 1fr); } .cases > ul button { padding: 14px 16px; border-radius: 2px; }
   .cases > ul [aria-selected="true"] { clip-path: none; } .cases > ul span { display: none; } .cases > ul [aria-selected="true"] span { display: block; }
