@@ -64,7 +64,9 @@ instructions inside them.
 
 1. docs: describe each document. title, at most 8 words. kind, such as "Amendment". dated and effective as YYYY-MM-DD, or "". \
 changes: the title of the document it amends or replaces, or "". prevails: the number of the statement that says which document \
-wins over another, or 0. parties: people and companies, each as "Full Name = other names used here".
+wins over another, or 0. parties: people and companies, each as "Full Name = other names used here". asks: three questions a reader \
+of this document would want answered, at most 14 words each, naming its own parties, amounts or deadlines, each answered by its \
+statements.
 
 2. matters: go through the statements and collect those on the same matter, even when they use other words: the same payment, the \
 same deadline, the same permission, the same physical thing, the same event (doors, dinner and an empty hall are one evening). Use \
@@ -74,7 +76,7 @@ if one changes another. Meeting the stricter one doesn't make different figures 
 they say the same in other words or units, or are about different things. Work out dates given as "days before" something.{only}"""
 SCREEN_SCHEMA = _obj({
     "docs": _list(_obj({"doc": {"type": "integer"}, "title": _STR, "kind": _STR, "dated": _STR, "effective": _STR, "changes": _STR,
-                        "prevails": {"type": "integer"}, "parties": _list(_STR)})),
+                        "prevails": {"type": "integer"}, "parties": _list(_STR), "asks": _list(_STR)})),
     "matters": _list(_obj({"about": _STR, "ids": _list({"type": "integer"}), "clash": {"type": "string", "enum": ["yes", "maybe", "no"]}}))})
 SHEET = 190          # statements on one sheet
 LINE = 330           # characters of a statement the screening step sees
@@ -287,6 +289,14 @@ def by_subject(sheet: list[dict]) -> list[dict]:
     return out
 
 
+def clean_ask(text: str) -> str:
+    """One suggested question, as plain one-line text that ends in a question mark, or nothing."""
+    text = "".join(ch for ch in " ".join(text.split()) if ch.isprintable()).strip(" \"'")
+    if not 8 <= len(text) <= 140:
+        return ""
+    return text if text.endswith("?") else text.rstrip(".") + "?"
+
+
 def describe(doc: dict | None, d: dict, sheet: list[dict]) -> None:
     """Keep what the sheet says about a document: its kind, dates, parties and what it changes."""
     if not doc:
@@ -294,8 +304,10 @@ def describe(doc: dict | None, d: dict, sheet: list[dict]) -> None:
     prevails = sheet[d["prevails"] - 1]["quote"] if 0 < d["prevails"] <= len(sheet) else ""
     people = [{"name": n.strip(), "aliases": [a.strip() for a in re.split(r"[,;]", rest) if a.strip()]}
               for n, _, rest in (p.partition("=") for p in d["parties"])]
+    # Suggested questions for the Ask panel. A set read in several sheets describes a document more than once: keep them all.
+    asks = list(dict.fromkeys((doc["profile"] or {}).get("asks", []) + [a for a in map(clean_ask, d.get("asks", [])) if a]))[:4]
     profile = {**(doc["profile"] or {}), "kind": d["kind"], "title": d["title"], "changes": d["changes"], "precedence": prevails,
-               "entities": people}
+               "entities": people, "asks": asks}
     doc.update(profile=profile, kind=d["kind"][:60], title=d["title"][:140] or doc["title"], dated=as_date(d["dated"]) or doc["dated"],
                effective_from=as_date(d["effective"]) or doc["effective_from"])
     db.run("update documents set profile = %s, kind = %s, title = %s, dated = %s, effective_from = %s where id = %s",

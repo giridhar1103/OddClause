@@ -220,3 +220,11 @@ def test_twin_clauses_that_differ_in_a_number_are_found_by_code():
           c(9, "9.2.2 It has the right to perform its obligations under this Agreement in full."),
           c(5, "Either Party may terminate this Agreement by giving written notice at least six (6) months prior to the end of the term.", "b")]
     assert conflicts.twins(cs, {"a", "b"}) == [(0, 1)]
+
+
+def test_suggested_questions_are_cleaned():
+    from oddclause.conflicts import clean_ask
+    assert clean_ask('  "When must Harbor Lane pay invoice 1043"  ') == "When must Harbor Lane pay invoice 1043?"
+    assert clean_ask("Who owns\nthe website code?") == "Who owns the website code?"
+    assert clean_ask("Why?") == ""
+    assert clean_ask("x" * 200) == ""
