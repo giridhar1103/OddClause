@@ -1,6 +1,7 @@
 import { ArrowRight, ChevronDown, CornerDownLeft, Pin, RotateCcw } from "lucide-react";
 import { type FormEvent, type MouseEvent, useEffect, useRef, useState } from "react";
 import { api, type Answer, ask, type Passage, type Point, type Quote } from "./api";
+import { Waiting } from "./Queue";
 import { litAnswer, plain, useHovered, useStore } from "./store";
 
 interface Pending { question: string; step: string; passages: Passage[]; error?: string }
@@ -61,14 +62,25 @@ export function Ask() {
       setPending((p) => ({ question, step: "", passages: p?.passages ?? [], error: (e as Error).message }));
     }
   };
-  const ideas = docs.length > 1
-    ? ["When do we have to pay, and what if we're late?", "Who owns what gets made?", "How can this be ended early?", "What do these documents disagree about?"]
-    : ["How can I get out of this early, and what does it cost me?", "What happens if a payment is late?", "What am I responsible for if something goes wrong?", "Who owns what gets made under this agreement?"];
+  // Questions each document can answer, written for it when the set is compared, taken in turn from each document.
+  const ideas = suggestions(docs);
+  const reading = s.space.busy > 0 || s.space.documents.some((d) => d.status === "queued" || d.status === "working");
   return (
     <div className="ask">
       <div className="scroll" ref={list}>
         {answers.length > 0 && <label className="check support-toggle"><input type="checkbox" checked={s.prefs.support} onChange={(e) => s.setPrefs({ support: e.target.checked })} />Show how each statement is supported</label>}
-        {!answers.length && !pending && <div className="ideas"><h2>Ask the {docs.length > 1 ? "documents" : "document"}</h2><p>Every answer cites the exact sentence it rests on. Try one of these:</p>{ideas.map((q) => <button key={q} onClick={() => send(q)} disabled={!docs.length}><span>{q}</span><ArrowRight size={15} aria-hidden /></button>)}</div>}
+        {!answers.length && !pending && (
+          <div className="ideas">
+            <h2>Ask the {docs.length > 1 ? "documents" : "document"}</h2>
+            {ideas.length > 0 ? <>
+              <p>Every answer cites the exact sentence it rests on. Questions {docs.length > 1 ? "these documents" : "this document"} can answer:</p>
+              {ideas.map((q) => <button key={q} onClick={() => send(q)}><span>{q}</span><ArrowRight size={15} aria-hidden /></button>)}
+            </> : reading || !s.space.documents.length ? <>
+              <p aria-live="polite">{s.space.documents.length ? "Questions about your files will appear here once they have been read." : "Upload your files, and questions about them will appear here once they have been read."}</p>
+              {s.space.queue ? <Waiting q={s.space.queue} compact /> : s.space.documents.length > 0 && <div className="idea-wait" aria-hidden><i /><i /><i /></div>}
+            </> : <p>Every answer cites the exact sentence it rests on. Ask about anything in {docs.length > 1 ? "these documents" : "this document"}.</p>}
+          </div>
+        )}
         {answers.map((a) => <AnswerCard key={a.id} a={a} />)}
         {pending && (
           <article className="answer">
@@ -200,4 +212,13 @@ function Behind({ a }: { a: Answer }) {
       )}
     </div>
   );
+}
+
+/** Up to four suggested questions, one from each document in turn, so a set is not all about its longest file. */
+function suggestions(docs: { asks?: string[] }[]): string[] {
+  const lists = docs.map((d) => d.asks ?? []);
+  const out: string[] = [];
+  for (let i = 0; out.length < 4 && lists.some((l) => i < l.length); i++)
+    for (const l of lists) if (l[i] && !out.includes(l[i]) && out.length < 4) out.push(l[i]);
+  return out;
 }

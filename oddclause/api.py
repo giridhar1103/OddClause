@@ -263,6 +263,7 @@ def show(w: dict = Depends(opened), owner: str = Depends(session)):
     docs = db.rows(f"select {DOC_COLUMNS}, (select count(*) from claims c where c.document_id = documents.id) as claims from documents "
                    "where workspace_id = %s order by created_at, filename", w["id"])
     for d in docs:
+        d["asks"] = d["profile"].get("asks") or []
         d["profile"] = {k: d["profile"].get(k) for k in ("state", "changes", "precedence", "unplaced_claims")}
     answers = db.rows("select id, question, body, pinned, impact, created_at from answers where workspace_id = %s and status = 'done' and "
                       "owner = any(%s) order by created_at", w["id"], [owner, "sample"])
@@ -272,7 +273,7 @@ def show(w: dict = Depends(opened), owner: str = Depends(session)):
             "answers": [{"id": a["id"], "question": a["question"], "pinned": a["pinned"], "impact": a["impact"],
                          "older": bool(newest and a["created_at"] < newest), **a["body"]} for a in answers],
             "pipeline": runs.summary(w["id"]),
-            "busy": working(w["id"]),
+            "busy": working(w["id"]), "queue": ingest.place(w["id"]),
             "can_undo": bool(db.row("select 1 from audit where workspace_id = %s and not undone and detail ? 'before' limit 1", w["id"])),
             "can_redo": bool(db.row("select 1 from audit where workspace_id = %s and undone and detail ? 'before' limit 1", w["id"]))}
 
@@ -281,11 +282,12 @@ def show(w: dict = Depends(opened), owner: str = Depends(session)):
 def progress(w: dict = Depends(opened), who: str = Depends(visitor)):
     """The moving parts of a set that is being read. Small, because the page asks for it every second."""
     docs = db.rows("select id, filename, status, stage, progress, error, page_count, chunk_count, ocr_pages, facts_status, title, kind, "
+                   "coalesce(profile -> 'asks', '[]') as asks, "
                    "(select count(*) from claims c where c.document_id = documents.id) as claims from documents where workspace_id = %s "
                    "order by created_at, filename", w["id"])
     return {"analysis": w["analysis"], "analysis_note": w["analysis_note"], "documents": docs, "pipeline": runs.summary(w["id"]),
             "findings": db.row("select count(*) as n from findings where workspace_id = %s", w["id"])["n"], "busy": working(w["id"]),
-            "allowance": runs.allowance(who)}
+            "queue": ingest.place(w["id"]), "allowance": runs.allowance(who)}
 
 
 def working(ws_id) -> int:

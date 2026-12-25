@@ -192,3 +192,39 @@ def test_daily_allowance_is_shown_and_enforced(clients, files, monkeypatch):
     monkeypatch.setattr(api, "settings", replace(api.settings, visitor_questions=0))
     r = mine.post(f"/api/workspaces/{ws}/verify", json={"text": "It lasts two years."})
     assert r.status_code == 429 and "resets" in r.json()["detail"]
+
+
+def test_work_is_taken_in_the_order_files_arrived(app, monkeypatch):
+    """A set that uploaded first is served first, even when its job was added, or put back, after a later set's."""
+    from oddclause import db, ingest
+    early = db.row("insert into workspaces (owner, name) values ('a', 'early') returning id")["id"]
+    late = db.row("insert into workspaces (owner, name) values ('b', 'late') returning id")["id"]
+    db.run("insert into documents (owner, filename, workspace_id, created_at) values ('a', 'a.pdf', %s, now() - interval '1 minute')", early)
+    db.run("insert into documents (owner, filename, workspace_id) values ('b', 'b.pdf', %s)", late)
+    # A kind no running worker takes, so only this test picks these jobs up.
+    monkeypatch.setitem(ingest.KINDS, "probe", ["probe"])
+    taken = []
+    monkeypatch.setitem(ingest._RUN, "probe", lambda job: taken.append(job["workspace_id"]))
+    db.enqueue("probe", late)
+    db.enqueue("probe", early)
+    assert ingest.run_next("probe") and ingest.run_next("probe") and not ingest.run_next("probe")
+    assert taken == [early, late]
+
+
+def test_a_set_knows_its_place_in_line(app, monkeypatch):
+    from oddclause import db, ingest
+    first = db.row("insert into workspaces (owner, name) values ('a', 'first') returning id")["id"]
+    second = db.row("insert into workspaces (owner, name) values ('b', 'second') returning id")["id"]
+    for ws, ago in ((first, 2), (second, 1)):
+        db.run("insert into documents (owner, filename, workspace_id, created_at) values ('x', 'x.pdf', %s, now() - make_interval(mins => %s))", ws, ago)
+        # Due later, so the running workers leave them alone.
+        db.enqueue("analyse", ws, delay=600)
+    monkeypatch.setattr(ingest, "typical_set_seconds", lambda: 60.0)
+    assert ingest.place(first) is None
+    assert ingest.place(second) == {"ahead": 1, "estimate": 60, "turn": 60, "reading": False}
+    # Its own files being read is still waiting: the comparison is what waits its turn.
+    db.run("insert into jobs (kind, workspace_id, status, ticket) select 'ingest', %s, 'working', ticket from jobs where workspace_id = %s", second, second)
+    assert ingest.place(second)["reading"] is True
+    db.run("update jobs set status = 'working' where workspace_id = %s", second)
+    assert ingest.place(second) is None
+    db.run("delete from jobs where workspace_id = any(%s)", [first, second])

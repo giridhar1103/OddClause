@@ -150,3 +150,35 @@ textarea:focus { border-color: var(--edge); } textarea::placeholder, input::plac
 @container (max-width: 520px) { .tool span { display: none; } .tool { padding: 0 7px; } .pane-tools .zoom { display: none; } .area-hint i { display: none; } }
 @container (max-width: 400px) { .pane-tools .pager + .pager { display: none; } }
 @media (max-width: 480px) { .bar { gap: 6px; padding: 0 8px 0 12px; } .bar > .meter { margin-left: auto; } .bar > .icon { width: 32px; } .bar .switch button { padding: 6px 9px; font-size: 0.8125rem; } .rail button span { white-space: nowrap; font-size: 0.6875rem; } .rail button { padding: 4px 2px !important; min-width: 0; } }
+
+/* Waiting in line. A row of paper: the front sheet is being read, the ones behind it rest, and yours is the canary copy
+   at the end. The row only steps forward when the queue really moves. */
+.queue { width: min(100%, 480px); justify-self: center; display: grid; gap: 10px; padding: 26px 26px 22px; background: var(--paper); border-radius: var(--r-3); box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); }
+.queue h3 { margin: 8px 0 0; font-size: 1.1875rem; letter-spacing: -0.02em; color: var(--ink); text-wrap: balance; }
+.run-body[data-waiting="true"] { grid-template-columns: minmax(0, 1.3fr) minmax(280px, 360px); }
+.queue[data-compact="true"] { width: 100%; padding: 18px 18px 16px; margin-top: 4px; }
+.queue p { margin: 0; color: var(--body); line-height: 1.55; text-wrap: pretty; }
+.queue-facts { list-style: none; margin: 4px 0 0; padding: 12px 0 0; border-top: 1px dashed var(--line); display: grid; gap: 4px; font-size: 0.875rem; color: var(--soft); }
+.queue-facts li:first-child { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.queue-line { position: relative; display: flex; align-items: flex-end; gap: 12px; height: 78px; padding: 0 0 14px 6px; border-bottom: 1px solid var(--line); }
+.q-sheet { position: relative; flex: none; width: 34px; height: 44px; border-radius: 2px; background: var(--copy-white) linear-gradient(var(--line), var(--line)) 7px 10px / 18px 1.5px no-repeat; box-shadow: var(--shadow-1), inset 0 0 0 1px var(--line); animation: q-rest 3.2s ease-in-out calc(var(--i, 0) * 0.35s) infinite; }
+.q-sheet::after { content: ""; position: absolute; left: 7px; right: 9px; top: 16px; height: 14px; background: repeating-linear-gradient(var(--line) 0 1.5px, transparent 1.5px 5px); }
+.q-sheet[data-front="true"] { overflow: hidden; animation: none; }
+.q-sheet[data-front="true"]::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, oklch(var(--pg-blue) / 0.22), transparent 40%); border-bottom: 2px solid var(--ballpoint); animation: q-read 1.8s cubic-bezier(0.4, 0, 0.5, 1) infinite; }
+.q-more { align-self: center; font-size: 0.8125rem; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; }
+.q-you { margin-left: 6px; background: var(--copy-canary); box-shadow: var(--shadow-2), inset 0 0 0 1px color-mix(in oklch, var(--ink) 14%, transparent); transform-origin: 50% 100%; animation: q-wave 4.8s ease-in-out 1.2s infinite; }
+.q-you b { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); font-size: 0.6875rem; font-weight: 700; color: var(--ink); }
+.q-you::before { content: ""; position: absolute; right: 0; top: 0; border-style: solid; border-width: 0 9px 9px 0; border-color: transparent var(--paper) color-mix(in oklch, var(--ink) 16%, var(--copy-canary)) transparent; }
+.queue-line[data-moved="true"] > .q-sheet:not(.q-gone) { animation: q-step 0.55s var(--ease-out) both, q-rest 3.2s ease-in-out calc(0.55s + var(--i, 0) * 0.35s) infinite; }
+.queue-line[data-moved="true"] > .q-you { animation: q-step 0.55s var(--ease-out) 0.06s both, q-wave 4.8s ease-in-out 1.8s infinite; }
+.q-gone { position: absolute; left: 6px; bottom: 14px; animation: q-gone 0.6s var(--ease) both; }
+@keyframes q-rest { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes q-read { from { transform: translateY(-100%); } to { transform: translateY(0); } }
+@keyframes q-wave { 0%, 82%, 100% { transform: rotate(0); } 86% { transform: rotate(-6deg); } 90% { transform: rotate(5deg); } 94% { transform: rotate(-3deg); } }
+@keyframes q-step { from { transform: translateX(46px); } }
+@keyframes q-gone { to { transform: translate(-28px, -6px) rotate(-8deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .q-sheet, .q-you, .q-sheet[data-front="true"]::before, .queue-line[data-moved="true"] > * { animation: none !important; }
+  .q-sheet[data-front="true"]::before { transform: none; height: 50%; inset: auto 0 0 0; }
+  .q-gone { display: none; }
+}

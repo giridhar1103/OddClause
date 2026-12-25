@@ -2,6 +2,7 @@ import { ArrowLeft, ArrowRight, Check, ChevronRight, Columns2, Download, FileTex
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Change, type Finding, type FindingDetail, type Source } from "./api";
 import { Pick } from "./Pick";
+import { queueNote } from "./Queue";
 import { litFinding, type Pane, useStore } from "./store";
 
 const STATES: { key: string; name: string; test: (f: Finding) => boolean }[] = [
@@ -77,7 +78,7 @@ export function Investigate() {
         <button className="icon" onClick={() => step(false)} disabled={!s.space.can_undo || !s.space.mine} title="Undo (Ctrl Z)" aria-label="Undo the last decision"><Undo2 size={16} /></button>
         <button className="icon" onClick={() => step(true)} disabled={!s.space.can_redo || !s.space.mine} title="Redo" aria-label="Redo the last decision"><Redo2 size={16} /></button>
       </header>
-      {s.space.busy > 0 && <p className="status-line" aria-live="polite"><i />{s.space.analysis === "working" && s.space.analysis_note ? s.space.analysis_note : "Reading the documents"}</p>}
+      {s.space.busy > 0 && <p className="status-line" aria-live="polite"><i />{s.space.queue ? queueNote(s.space.queue) : s.space.analysis === "working" && s.space.analysis_note ? s.space.analysis_note : "Reading the documents"}</p>}
       {s.space.analysis === "failed" && <p className="error">{s.space.analysis_note}</p>}
       {s.space.findings.length > 0 && (
         <>

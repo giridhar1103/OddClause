@@ -48,6 +48,8 @@ class Settings:
     site_questions: int = _int("ODDCLAUSE_SITE_QUESTIONS", 80)
     visitor_analyses: int = _int("ODDCLAUSE_VISITOR_ANALYSES", 4)
     site_analyses: int = _int("ODDCLAUSE_SITE_ANALYSES", 25)
+    # Sets compared at the same time. Later ones wait in line, in the order their files arrived.
+    analyses_at_once: int = _int("ODDCLAUSE_ANALYSES_AT_ONCE", 2)
     visitor_tokens: int = _int("ODDCLAUSE_VISITOR_TOKENS", 120_000)
     site_tokens: int = _int("ODDCLAUSE_SITE_TOKENS", 900_000)
     visitor_uploads: int = _int("ODDCLAUSE_VISITOR_UPLOADS", 24)

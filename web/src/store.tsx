@@ -113,7 +113,7 @@ export function Provider({ id, view, item, children }: { id: string; view: strin
         const now = latest.current!;
         const ready = (ds: { status?: string }[]) => ds.filter((d) => d.status === "ready" || d.status === "failed").length;
         if (!p.busy || p.findings !== now.findings.length || ready(p.documents) !== ready(now.documents) || p.documents.length !== now.documents.length) await refresh();
-        else setSpace((s) => s && { ...s, busy: p.busy, analysis: p.analysis, analysis_note: p.analysis_note, pipeline: p.pipeline,
+        else setSpace((s) => s && { ...s, busy: p.busy, queue: p.queue, analysis: p.analysis, analysis_note: p.analysis_note, pipeline: p.pipeline,
           documents: s.documents.map((d) => ({ ...d, ...p.documents.find((x) => x.id === d.id) })) });
         setInfo((i) => i && { ...i, allowance: p.allowance });
       } catch { /* the next look may work */ }

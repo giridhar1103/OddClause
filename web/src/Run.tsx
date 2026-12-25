@@ -1,6 +1,7 @@
 import { Check, FileText, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { api, type Block, type Doc, type Pipeline, type Space, type StageName } from "./api";
+import { Waiting } from "./Queue";
 import { useStore } from "./store";
 import { clearSending, useSending } from "./upload";
 
@@ -42,20 +43,20 @@ export function Run({ onClose }: { onClose: () => void }) {
     <section className="run" aria-label="Processing">
       <header>
         <div>
-          <h2>{at < 4 ? "Reading your documents" : at < STAGES.length ? "Comparing every statement" : "Done"}</h2>
-          <p aria-live="polite">{sending && sending.set === s.space.id && sending.sent < sending.names.length && !sending.error ? `Uploading ${sending.sent + 1} of ${sending.names.length}: ${sending.names[sending.sent]}` : s.space.analysis_note.startsWith("The model did not") ? s.space.analysis_note : at < STAGES.length ? STAGES[at].does : "Every stage is finished"}</p>
+          <h2>{s.space.queue ? "Waiting for a free spot" : at < 4 ? "Reading your documents" : at < STAGES.length ? "Comparing every statement" : "Done"}</h2>
+          <p aria-live="polite">{sending && sending.set === s.space.id && sending.sent < sending.names.length && !sending.error ? `Uploading ${sending.sent + 1} of ${sending.names.length}: ${sending.names[sending.sent]}` : s.space.queue ? "Your files are uploaded and safe" : s.space.analysis_note.startsWith("The model did not") ? s.space.analysis_note : at < STAGES.length ? STAGES[at].does : "Every stage is finished"}</p>
         </div>
         {ready.length > 0 && <button className="button quiet" onClick={onClose}>Open the documents</button>}
       </header>
       {sending?.error && <p className="notice-line">{sending.error}<button className="icon" onClick={clearSending} aria-label="Dismiss"><X size={14} /></button></p>}
-      <div className="run-body">
-        <Reading docs={s.space.documents} comparing={at >= 4} />
+      <div className="run-body" data-waiting={Boolean(s.space.queue)}>
+        {s.space.queue ? <Waiting q={s.space.queue} /> : <Reading docs={s.space.documents} comparing={at >= 4} />}
         <ol className="stages">
           {STAGES.map((x, i) => {
             const r = p[x.key];
             const done = i < at && Boolean(r);
             return (
-              <li key={x.key} data-state={done ? "done" : i === at ? "now" : "next"}>
+              <li key={x.key} data-state={done ? "done" : i === at && !s.space.queue ? "now" : "next"}>
                 <i>{done ? <Check size={12} strokeWidth={3} /> : i + 1}</i>
                 <div><b>{x.name}</b><code>{x.tech}</code>{r && <span key={x.count(p)} className="tick">{x.count(p)}</span>}</div>
                 <small>{r && (done || i === at) ? secs(r.ms) : ""}{r && r.tokens_in > 0 && <em>{num(r.tokens_in + r.tokens_out)} tokens</em>}</small>

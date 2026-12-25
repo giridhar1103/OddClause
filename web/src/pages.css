@@ -6,6 +6,11 @@
 .scope { font-size: 0.8125rem; color: var(--soft); } .scope summary { font-weight: 500; padding: 0; } .scope .check { padding: 5px 0; font-size: 0.8125rem; }
 .ideas { display: grid; gap: 8px; } .ideas h2 { margin: 6px 0 0; font-size: 1.375rem; letter-spacing: -0.03em; } .ideas p { color: var(--soft); margin-bottom: 8px; }
 .ideas button { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .ideas button svg { color: var(--soft); flex: none; transition: transform var(--fast), color var(--fast); } .ideas button:hover svg { transform: translateX(2px); color: var(--ink); }
+/* Three faint question rows while the set is read: a skeleton that shows where the questions will land. */
+.idea-wait { display: grid; gap: 8px; } .idea-wait i { height: 46px; border: 1px dashed var(--line); border-radius: var(--r-3); background: linear-gradient(90deg, transparent 30%, color-mix(in oklch, var(--line) 55%, transparent) 50%, transparent 70%) 0 0 / 300% 100%; animation: idea-wait 2.4s ease-in-out infinite; }
+.idea-wait i:nth-child(2) { width: 86%; animation-delay: 0.2s; } .idea-wait i:nth-child(3) { width: 72%; animation-delay: 0.4s; }
+@keyframes idea-wait { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .idea-wait i { animation: none; } }
 .ideas button { text-align: left; border: 1px solid var(--line); border-radius: var(--r-3); background: var(--paper); padding: 12px 14px; box-shadow: var(--shadow-1); transition: border-color var(--fast), box-shadow var(--mid), transform var(--fast); } .ideas button:hover { border-color: var(--edge); box-shadow: var(--shadow-2); }
 .support-toggle { margin-bottom: 14px; color: var(--soft); }
 .answer { scroll-margin-top: 10px; padding: 0 0 18px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }

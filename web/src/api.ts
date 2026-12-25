@@ -87,6 +87,8 @@ export interface Doc {
   facts_status: "waiting" | "working" | "ready" | "failed"; terms_status: "waiting" | "working" | "ready" | "failed";
   dated: string | null; effective_from: string | null; effective_until: string | null; authoritative: boolean;
   profile: { state?: string; changes?: string; precedence?: string; unplaced_claims?: number };
+  /** Questions this document can answer, written when the set is compared. */
+  asks: string[];
 }
 export interface Term {
   key: string; name: string; found: boolean; unverified?: boolean; summary?: string; one_sided?: boolean; quotes?: Quote[];
@@ -101,7 +103,11 @@ export interface Space {
   id: string; name: string; note: string; is_sample: boolean; mine: boolean;
   analysis: "idle" | "working" | "ready" | "failed"; analysis_note: string; expires_at: string | null;
   documents: Doc[]; findings: Finding[]; answers: Answer[]; pipeline: Pipeline; busy: number; can_undo: boolean; can_redo: boolean;
+  queue: Queue | null;
 }
+/** A set waiting its turn: sets that arrived earlier and are still being worked on, a rough wait in seconds, how long one
+ * set usually takes, and whether its own files are being read meanwhile. */
+export interface Queue { ahead: number; estimate: number; turn: number; reading: boolean }
 export interface SpaceCard {
   id: string; name: string; note: string; is_sample: boolean; documents: number; pages: number; open: number;
   cover: string | null; expires_at: string | null; analysis: string;
@@ -120,7 +126,7 @@ export interface Stage { ms: number; n: number; kept: number | null; tokens_in: 
 export type StageName = "parse" | "chunk" | "embed" | "extract" | "nli" | "screen" | "check";
 export type Pipeline = Partial<Record<StageName, Stage>>;
 export interface ProgressData {
-  analysis: Space["analysis"]; analysis_note: string; documents: Partial<Doc>[]; pipeline: Pipeline; findings: number; busy: number; allowance: Allowance;
+  analysis: Space["analysis"]; analysis_note: string; documents: Partial<Doc>[]; pipeline: Pipeline; findings: number; busy: number; queue: Queue | null; allowance: Allowance;
 }
 export type Word = [number, number, number, number, number, number, string];
 export interface Probe {

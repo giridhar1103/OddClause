@@ -1,7 +1,8 @@
 """Background work: reading files, taking claims from them, and analysing each workspace.
 
-Jobs live in the database, so a restart or a failed model call loses nothing. One thread does the CPU
-work. The others mostly wait on the model, so several documents and several visitors move forward together.
+Jobs live in the database, so a restart or a failed model call loses nothing. Work is taken in the order the files
+arrived: one thread reads files, a fixed number of sets are compared at a time, and everyone after waits their turn
+instead of slowing everyone down. The key terms checklist has its own threads, since it only waits on the model.
 """
 
 from __future__ import annotations
@@ -24,8 +25,8 @@ from .pdf import PdfError, read, render
 from .tracing import step
 
 log = logging.getLogger(__name__)
-KINDS = {"read": ["ingest"], "compare": ["analyse", "terms"]}
-THREADS = {"read": 1, "compare": 3}
+KINDS = {"read": ["ingest"], "compare": ["analyse"], "terms": ["terms"]}
+THREADS = {"read": 1, "compare": settings.analyses_at_once, "terms": 2}
 _wake = {lane: threading.Event() for lane in KINDS}
 ATTEMPTS = 4
 
@@ -241,7 +242,7 @@ def run_next(lane: str) -> bool:
     """Take one job. A model or database outage is worth another try later. A bug is not: it would fail the
     same way and spend model calls doing it."""
     job = db.row("update jobs set status = 'working', attempts = attempts + 1 where id = (select id from jobs "
-                 "where status = 'queued' and kind = any(%s) and run_after <= now() order by run_after, id "
+                 "where status = 'queued' and kind = any(%s) and run_after <= now() order by ticket, id "
                  "for update skip locked limit 1) returning *", KINDS[lane])
     if not job:
         return False
@@ -285,12 +286,43 @@ def _give_up(job: dict, why: str = "The comparison could not be finished.") -> N
         db.run("update workspaces set analysis = 'failed', analysis_note = %s where id = %s", why, ws)
 
 
+_typical = (0.0, 60.0)
+
+
+def typical_set_seconds() -> float:
+    """How long a set took from its first file to its last check, middle of the last 20. Looked up once a minute."""
+    global _typical
+    if time.time() - _typical[0] > 60:
+        r = db.row("select percentile_cont(0.5) within group (order by s) as s from (select extract(epoch from max(created_at) - "
+                   "min(created_at - make_interval(secs => ms / 1000.0))) as s from runs where created_at > now() - interval '7 days' "
+                   "group by workspace_id having bool_or(stage = 'check') order by max(created_at) desc limit 20) x")
+        _typical = (time.time(), float(r["s"] or 60) if r else 60.0)
+    return _typical[1]
+
+
+def place(ws_id) -> dict | None:
+    """Where a set stands in line: how many sets that arrived before it are still being worked on, a rough wait, and
+    whether its own files are being read meanwhile. None once its comparison has started, or when nothing is ahead."""
+    r = db.row("""select min(ticket) as ticket, bool_or(status = 'working' and kind = 'analyse') as comparing,
+                         bool_or(status = 'working' and kind = 'ingest') as reading
+                  from jobs where workspace_id = %s and kind in ('ingest', 'analyse') and status in ('queued', 'working')""", ws_id)
+    if not r or r["ticket"] is None or r["comparing"]:
+        return None
+    ahead = db.row("select count(distinct workspace_id) as n from jobs where kind in ('ingest', 'analyse') and status in "
+                   "('queued', 'working') and workspace_id <> %s and ticket < %s", ws_id, r["ticket"])["n"]
+    if not ahead:
+        return None
+    turn = typical_set_seconds()
+    return {"ahead": ahead, "estimate": round(-(-ahead // max(1, settings.analyses_at_once)) * turn), "turn": round(turn),
+            "reading": bool(r["reading"])}
+
+
 def want_terms(doc: dict) -> None:
     """The checklist is filled in the first time somebody opens it."""
     if doc["status"] == "ready" and doc["terms_status"] == "waiting":
         db.run("update documents set terms_status = 'working' where id = %s", doc["id"])
         db.enqueue("terms", doc["workspace_id"], doc["id"])
-        _wake["compare"].set()
+        _wake["terms"].set()
 
 
 def purge() -> None:

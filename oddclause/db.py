@@ -232,6 +232,9 @@ create table if not exists jobs (
   created_at timestamptz not null default now()
 );
 create index if not exists jobs_waiting on jobs(kind, status, run_after);
+-- Place in line: when the set's files arrived. Work is taken in this order, so whoever uploaded first is served first,
+-- and a job that is put back to wait keeps its place.
+alter table jobs add column if not exists ticket timestamptz not null default now();
 
 create table if not exists runs (
   id bigint generated always as identity primary key,
@@ -312,11 +315,11 @@ def run(sql: str, *args) -> int:
 
 
 def enqueue(kind: str, workspace_id=None, document_id=None, delay: int = 0) -> None:
-    """Add a job unless the same one is already waiting."""
-    run("insert into jobs (kind, workspace_id, document_id, run_after) select %s, %s, %s, now() + "
-        "make_interval(secs => %s) where not exists (select 1 from jobs where kind = %s and status "
-        "= 'queued' and workspace_id is not distinct from %s and document_id is not distinct from "
-        "%s)", kind, workspace_id, document_id, delay, kind, workspace_id, document_id)
+    """Add a job unless the same one is already waiting. Its place in line is when the files it is for arrived."""
+    run("insert into jobs (kind, workspace_id, document_id, run_after, ticket) select %s, %s, %s, now() + "
+        "make_interval(secs => %s), coalesce((select min(created_at) from documents where workspace_id = %s and not analyzed and status <> 'failed'), now()) "
+        "where not exists (select 1 from jobs where kind = %s and status = 'queued' and workspace_id is not distinct from %s and "
+        "document_id is not distinct from %s)", kind, workspace_id, document_id, delay, workspace_id, kind, workspace_id, document_id)
 
 
 def spend(visitor: str, kind: str, visitor_limit: int, site_limit: int | None = None) -> bool:
