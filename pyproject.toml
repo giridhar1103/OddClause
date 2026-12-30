@@ -8,7 +8,7 @@ dependencies = [
   "psycopg[binary,pool]", "pgvector", "numpy",
   "onnxruntime", "tokenizers", "huggingface_hub", "safetensors",
   "pypdfium2", "pdfplumber", "pillow",
-  "langgraph", "mcp", "openpyxl", "reportlab",
+  "langgraph", "langchain-anthropic>=1.9,<2", "langchain-openai>=1.8,<2", "mcp", "openpyxl", "reportlab",
   "arize-phoenix-otel", "opentelemetry-sdk==1.39.1", "opentelemetry-exporter-otlp==1.39.1",
 ]
 [project.optional-dependencies]
