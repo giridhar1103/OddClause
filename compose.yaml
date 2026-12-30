@@ -21,6 +21,8 @@ services:
       ODDCLAUSE_DB: postgresql://oddclause:oddclause@db:5432/oddclause
       ODDCLAUSE_SECRET: ${ODDCLAUSE_SECRET:?set a long random string}
       ODDCLAUSE_PROVIDERS: /providers.json
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
     volumes: ["data:/data", "./providers.json:/providers.json:ro"]
     ports: ["127.0.0.1:8060:8060"]

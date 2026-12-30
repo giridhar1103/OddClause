@@ -179,8 +179,8 @@ since.
 ## Run it
 
 ```sh
-cp providers.example.json providers.json     # any OpenAI-compatible endpoint, or Ollama
-export LLM_API_KEY=...  ODDCLAUSE_SECRET=$(openssl rand -hex 32)
+cp providers.example.json providers.json     # Claude, OpenAI, any compatible endpoint, or Ollama
+export ANTHROPIC_API_KEY=...  ODDCLAUSE_SECRET=$(openssl rand -hex 32)
 docker compose up --build
 docker compose exec app python -m oddclause.library   # comparison clauses, about 5 minutes
 docker compose exec app python -m oddclause.seed      # sample sets, uses the model
